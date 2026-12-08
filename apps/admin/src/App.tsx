@@ -452,10 +452,23 @@ export default function App() {
           <div>
             <div className="card">
               <h3>Create Offer</h3>
-              <div className="row">
+              <div className="row" style={{ gap: 8 }}>
                 <input className="input" placeholder="Title" value={newOffer.title} onChange={(e) => setNewOffer({ ...newOffer, title: e.target.value })} />
                 <input className="input" placeholder="Description" value={newOffer.description} onChange={(e) => setNewOffer({ ...newOffer, description: e.target.value })} />
-                <input className="input" placeholder="Value (₹)" value={newOffer.valueRupees} onChange={(e) => setNewOffer({ ...newOffer, valueRupees: e.target.value })} />
+                <select className="input" value={newOffer.type} onChange={(e) => setNewOffer({ ...newOffer, type: e.target.value })}>
+                  <option value="RECHARGE_BONUS">RECHARGE_BONUS</option>
+                  <option value="NEW_SUBSCRIBER_FLAT_PRICE">NEW_SUBSCRIBER_FLAT_PRICE</option>
+                  <option value="PERCENT_DISCOUNT">PERCENT_DISCOUNT</option>
+                </select>
+                <input className="input" style={{ width: 100 }} placeholder="Value (₹)" value={newOffer.valueRupees} onChange={(e) => setNewOffer({ ...newOffer, valueRupees: e.target.value })} />
+                <input className="input" style={{ width: 120 }} placeholder="Min Recharge (₹)" value={newOffer.minRechargeRupees} onChange={(e) => setNewOffer({ ...newOffer, minRechargeRupees: e.target.value })} />
+                <select className="input" value={newOffer.eligibility} onChange={(e) => setNewOffer({ ...newOffer, eligibility: e.target.value })}>
+                  <option value="ALL">ALL</option>
+                  <option value="NEW_SUBSCRIBER">NEW_SUBSCRIBER</option>
+                </select>
+                <input className="input" style={{ width: 130 }} placeholder="Start (YYYY-MM-DD)" value={newOffer.startDate} onChange={(e) => setNewOffer({ ...newOffer, startDate: e.target.value })} />
+                <input className="input" style={{ width: 130 }} placeholder="End (YYYY-MM-DD)" value={newOffer.endDate} onChange={(e) => setNewOffer({ ...newOffer, endDate: e.target.value })} />
+                <input className="input" style={{ width: 90 }} placeholder="Max Uses" value={newOffer.maxUsesPerUser} onChange={(e) => setNewOffer({ ...newOffer, maxUsesPerUser: e.target.value })} />
                 <button
                   className="btn"
                   onClick={async () => {

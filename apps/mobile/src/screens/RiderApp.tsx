@@ -366,6 +366,13 @@ export function RiderApp({ user, onLogout }: Props) {
                       <Text style={styles.btnWhiteText}>Delivered (GPS)</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      style={[styles.mapBtn, isLockedOut && styles.disabledBtn]}
+                      disabled={isLockedOut}
+                      onPress={() => submitStopAction(stop, 'DELIVERED', undefined, true)}
+                    >
+                      <Text style={styles.mapBtnText}>Photo</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
                       style={[styles.failBtn]}
                       onPress={() => setNotDeliveredStop(stop)}
                     >

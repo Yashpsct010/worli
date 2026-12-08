@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { WebView } from 'react-native-webview';
 import { apiFetch, formatRupees } from '../api/client';
 
 interface Product {
@@ -126,6 +127,8 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
     razorpayOrderId: string;
     amountPaise: number;
     bonusPaise: number;
+    keyId: string;
+    mode: string;
     appliedOffer?: { title: string; bonusPaise: number } | null;
   } | null>(null);
   const [rzpMethod, setRzpMethod] = useState<'UPI' | 'CARD'>('UPI');
@@ -275,19 +278,26 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
     }
   };
 
-  const handleCompleteTestPayment = async () => {
+  const handleCompleteTestPayment = async (livePayload?: {
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  }) => {
     if (!rzpCheckout) return;
     setBusy(true);
     try {
+      const body = livePayload
+        ? livePayload
+        : {
+            razorpayOrderId: rzpCheckout.razorpayOrderId,
+            razorpayPaymentId: `pay_test_${rzpMethod.toLowerCase()}_${Date.now()}`,
+            simulateTestPayment: true,
+          };
       const res = await apiFetch<{ creditedPaise: number; bonusPaise: number }>(
         '/consumer/wallet/recharge/verify',
         {
           method: 'POST',
-          body: JSON.stringify({
-            razorpayOrderId: rzpCheckout.razorpayOrderId,
-            razorpayPaymentId: `pay_test_${rzpMethod.toLowerCase()}_${Date.now()}`,
-            simulateTestPayment: true,
-          }),
+          body: JSON.stringify(body),
         }
       );
       setRzpCheckout(null);
@@ -394,6 +404,35 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
                     { width: `${Math.min(100, (streak / nextMilestone) * 100)}%` },
                   ]}
                 />
+              </View>
+              <View style={[styles.row, { gap: 8, marginTop: 10, flexWrap: 'wrap' }]}>
+                {[7, 30, 90].map((m) => {
+                  const claimed: number[] = user.streak?.claimedMilestones
+                    ? JSON.parse(user.streak.claimedMilestones)
+                    : [];
+                  const earned = claimed.includes(m) || streak >= m;
+                  return (
+                    <View
+                      key={m}
+                      style={{
+                        backgroundColor: earned ? '#34D399' : '#1E3A8A',
+                        paddingHorizontal: 10,
+                        paddingVertical: 4,
+                        borderRadius: 12,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '700',
+                          color: earned ? '#064E3B' : '#93C5FD',
+                        }}
+                      >
+                        {earned ? `★ ${m}-Day Badge` : `${m}-Day`}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             </View>
 
@@ -777,35 +816,86 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
                 </Text>
               </View>
             )}
-            <Text style={styles.label}>Payment Method (Test Mode)</Text>
-            <View style={[styles.row, { gap: 10, marginBottom: 16 }]}>
-              {(['UPI', 'CARD'] as const).map((m) => (
-                <TouchableOpacity
-                  key={m}
-                  style={[styles.chip, rzpMethod === m && styles.chipActive]}
-                  onPress={() => setRzpMethod(m)}
-                >
-                  <Text style={[styles.chipText, rzpMethod === m && styles.chipTextActive]}>
-                    {m === 'UPI' ? 'UPI (success@razorpay)' : 'Test Visa Card'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <View style={[styles.row, { gap: 10 }]}>
-              <TouchableOpacity
-                style={[styles.outlineBtn, { flex: 1 }]}
-                onPress={() => setRzpCheckout(null)}
-              >
-                <Text style={styles.outlineBtnText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.primaryBtn, { flex: 1 }]}
-                onPress={handleCompleteTestPayment}
-                disabled={busy}
-              >
-                <Text style={styles.primaryBtnText}>Simulate Success</Text>
-              </TouchableOpacity>
-            </View>
+            {rzpCheckout?.mode === 'live_test' ? (
+              <View style={{ height: 420, marginBottom: 12 }}>
+                <WebView
+                  originWhitelist={['*']}
+                  source={{
+                    html: `<!DOCTYPE html><html><body style="margin:0;padding:16px;font-family:sans-serif;">
+                      <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+                      <script>
+                        var rzp = new Razorpay({
+                          key: "${rzpCheckout.keyId}",
+                          amount: ${rzpCheckout.amountPaise},
+                          currency: "INR",
+                          name: "Worli Dairy",
+                          description: "Wallet Recharge",
+                          order_id: "${rzpCheckout.razorpayOrderId}",
+                          prefill: { contact: "${user.phone}", name: "${user.name}" },
+                          handler: function (res) {
+                            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SUCCESS', payload: res }));
+                          },
+                          modal: {
+                            ondismiss: function () {
+                              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'DISMISS' }));
+                            }
+                          }
+                        });
+                        rzp.open();
+                      </script>
+                    </body></html>`,
+                  }}
+                  onMessage={(event) => {
+                    try {
+                      const msg = JSON.parse(event.nativeEvent.data);
+                      if (msg.type === 'SUCCESS') {
+                        handleCompleteTestPayment({
+                          razorpayOrderId: msg.payload.razorpay_order_id,
+                          razorpayPaymentId: msg.payload.razorpay_payment_id,
+                          razorpaySignature: msg.payload.razorpay_signature,
+                        });
+                      } else if (msg.type === 'DISMISS') {
+                        setRzpCheckout(null);
+                      }
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                />
+              </View>
+            ) : (
+              <>
+                <Text style={styles.label}>Payment Method (Test Mode)</Text>
+                <View style={[styles.row, { gap: 10, marginBottom: 16 }]}>
+                  {(['UPI', 'CARD'] as const).map((m) => (
+                    <TouchableOpacity
+                      key={m}
+                      style={[styles.chip, rzpMethod === m && styles.chipActive]}
+                      onPress={() => setRzpMethod(m)}
+                    >
+                      <Text style={[styles.chipText, rzpMethod === m && styles.chipTextActive]}>
+                        {m === 'UPI' ? 'UPI (success@razorpay)' : 'Test Visa Card'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={[styles.row, { gap: 10 }]}>
+                  <TouchableOpacity
+                    style={[styles.outlineBtn, { flex: 1 }]}
+                    onPress={() => setRzpCheckout(null)}
+                  >
+                    <Text style={styles.outlineBtnText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, { flex: 1 }]}
+                    onPress={() => handleCompleteTestPayment()}
+                    disabled={busy}
+                  >
+                    <Text style={styles.primaryBtnText}>Simulate Success</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
           </View>
         </View>
       </Modal>
