@@ -23,6 +23,7 @@ export default function App() {
   // Forms
   const [newProd, setNewProd] = useState({ name: '', unit: '500 ml', priceRupees: '60' });
   const [newRider, setNewRider] = useState({ name: '', phone: '' });
+  const [assignForm, setAssignForm] = useState({ riderId: '', customerId: '', routeOrder: '1' });
   const [newOffer, setNewOffer] = useState({
     title: '',
     description: '',
@@ -271,18 +272,42 @@ export default function App() {
                       <td>{formatRupees(p.pricePaise)}</td>
                       <td><span className={`badge ${p.isActive ? 'badge-green' : 'badge-red'}`}>{p.isActive ? 'ACTIVE' : 'INACTIVE'}</span></td>
                       <td>
-                        <button
-                          className="btn-outline"
-                          onClick={async () => {
-                            await adminFetch(`/admin/products/${p.id}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ isActive: !p.isActive }),
-                            });
-                            loadData();
-                          }}
-                        >
-                          Toggle Active
-                        </button>
+                        <div className="row">
+                          <button
+                            className="btn-outline"
+                            onClick={async () => {
+                              const nextName = window.prompt('Product name:', p.name);
+                              if (!nextName) return;
+                              const nextUnit = window.prompt('Unit:', p.unit);
+                              if (!nextUnit) return;
+                              const nextPrice = window.prompt('Price (₹):', String(p.pricePaise / 100));
+                              if (!nextPrice) return;
+                              await adminFetch(`/admin/products/${p.id}`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({
+                                  name: nextName,
+                                  unit: nextUnit,
+                                  pricePaise: Math.round(Number(nextPrice) * 100),
+                                }),
+                              });
+                              loadData();
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="btn-outline"
+                            onClick={async () => {
+                              await adminFetch(`/admin/products/${p.id}`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ isActive: !p.isActive }),
+                              });
+                              loadData();
+                            }}
+                          >
+                            Toggle Active
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -357,6 +382,62 @@ export default function App() {
               </div>
             </div>
             <div className="card">
+              <h3>Assign Customer to Rider Route</h3>
+              <div className="row">
+                <select
+                  className="input"
+                  value={assignForm.riderId}
+                  onChange={(e) => setAssignForm({ ...assignForm, riderId: e.target.value })}
+                >
+                  <option value="">Select Rider...</option>
+                  {riders.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="input"
+                  value={assignForm.customerId}
+                  onChange={(e) => setAssignForm({ ...assignForm, customerId: e.target.value })}
+                >
+                  <option value="">Select Customer...</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.phone})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className="input"
+                  style={{ width: 100 }}
+                  placeholder="Order"
+                  value={assignForm.routeOrder}
+                  onChange={(e) => setAssignForm({ ...assignForm, routeOrder: e.target.value })}
+                />
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    if (!assignForm.riderId || !assignForm.customerId) return;
+                    await adminFetch(`/admin/riders/${assignForm.riderId}/assign`, {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        assignments: [
+                          {
+                            customerId: assignForm.customerId,
+                            routeOrder: Number(assignForm.routeOrder) || 1,
+                          },
+                        ],
+                      }),
+                    });
+                    loadData();
+                  }}
+                >
+                  Assign to Route
+                </button>
+              </div>
+            </div>
+            <div className="card">
               <h3>Riders & Assigned Routes</h3>
               {riders.map((r) => (
                 <div key={r.id} style={{ marginBottom: 14, borderBottom: '1px solid #e2e8f0', paddingBottom: 10 }}>
@@ -416,18 +497,42 @@ export default function App() {
                       <td>{formatRupees(o.totalDiscountPaise)}</td>
                       <td><span className={`badge ${o.isActive ? 'badge-green' : 'badge-red'}`}>{o.isActive ? 'ACTIVE' : 'OFF'}</span></td>
                       <td>
-                        <button
-                          className="btn-outline"
-                          onClick={async () => {
-                            await adminFetch(`/admin/offers/${o.id}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ isActive: !o.isActive }),
-                            });
-                            loadData();
-                          }}
-                        >
-                          {o.isActive ? 'Switch Off' : 'Enable'}
-                        </button>
+                        <div className="row">
+                          <button
+                            className="btn-outline"
+                            onClick={async () => {
+                              const nextTitle = window.prompt('Offer title:', o.title);
+                              if (!nextTitle) return;
+                              const nextVal = window.prompt('Value (₹):', String(o.valuePaise / 100));
+                              if (!nextVal) return;
+                              const nextEnd = window.prompt('End Date (YYYY-MM-DD):', o.endDate);
+                              if (!nextEnd) return;
+                              await adminFetch(`/admin/offers/${o.id}`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({
+                                  title: nextTitle,
+                                  valuePaise: Math.round(Number(nextVal) * 100),
+                                  endDate: nextEnd,
+                                }),
+                              });
+                              loadData();
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="btn-outline"
+                            onClick={async () => {
+                              await adminFetch(`/admin/offers/${o.id}`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ isActive: !o.isActive }),
+                              });
+                              loadData();
+                            }}
+                          >
+                            {o.isActive ? 'Switch Off' : 'Enable'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

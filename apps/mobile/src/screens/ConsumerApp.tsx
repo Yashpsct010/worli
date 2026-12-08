@@ -108,6 +108,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
   const [subQty, setSubQty] = useState(1);
   const [subFreq, setSubFreq] = useState<'DAILY' | 'ALTERNATE_DAYS' | 'WEEKDAYS'>('DAILY');
   const [subWeekdays, setSubWeekdays] = useState<number[]>([1, 3, 5]);
+  const [subStartDate, setSubStartDate] = useState(istMeta.earliestEditableDate);
 
   const [pauseModalSub, setPauseModalSub] = useState<Subscription | null>(null);
   const [pauseFrom, setPauseFrom] = useState(istMeta.earliestEditableDate);
@@ -166,7 +167,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
           quantity: subQty,
           frequency: subFreq,
           weekdays: subFreq === 'WEEKDAYS' ? subWeekdays : [],
-          startDate: istMeta.earliestEditableDate,
+          startDate: subStartDate.trim() || istMeta.earliestEditableDate,
         }),
       });
       setSubModalProduct(null);
@@ -514,6 +515,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
                     onPress={() => {
                       setSubModalProduct(p);
                       setSubQty(1);
+                      setSubStartDate(istMeta.earliestEditableDate);
                     }}
                   >
                     <Text style={styles.primaryBtnText}>Subscribe</Text>
@@ -707,7 +709,13 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
               </View>
             )}
 
-            <Text style={styles.muted}>Starts: {istMeta.earliestEditableDate} (IST)</Text>
+            <Text style={styles.label}>Start Date (YYYY-MM-DD, earliest {istMeta.earliestEditableDate})</Text>
+            <TextInput
+              style={styles.input}
+              value={subStartDate}
+              onChangeText={setSubStartDate}
+              placeholder={istMeta.earliestEditableDate}
+            />
             <View style={[styles.row, { gap: 10, marginTop: 16 }]}>
               <TouchableOpacity
                 style={[styles.outlineBtn, { flex: 1 }]}

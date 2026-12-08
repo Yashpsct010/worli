@@ -363,7 +363,7 @@ async function main() {
         eligibility: 'NEW_SUBSCRIBER',
         startDate: addDaysIST(today, -30),
         endDate: addDaysIST(today, 90),
-        maxUsesPerUser: 1,
+        maxUsesPerUser: 7,
         isActive: true,
       },
     ],

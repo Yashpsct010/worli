@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import { apiFetch } from '../api/client';
@@ -64,6 +65,7 @@ const NOT_DELIVERED_REASONS = [
   'gate locked',
   'address not found',
 ];
+const ROUTE_CACHE_KEY = 'worli_rider_route_cache_v1';
 
 export function RiderApp({ user, onLogout }: Props) {
   const [tab, setTab] = useState<'ROUTE' | 'LOAD'>('ROUTE');
@@ -98,9 +100,34 @@ export function RiderApp({ user, onLogout }: Props) {
       setStops(routeRes.stops);
       setLoadSummary(loadRes.summary);
       setPendingSyncCount(queue.length);
+      await AsyncStorage.setItem(
+        ROUTE_CACHE_KEY,
+        JSON.stringify({
+          todayIST: routeRes.todayIST,
+          lockoutTime: routeRes.lockoutTime,
+          isLockedOut: routeRes.isLockedOut,
+          stops: routeRes.stops,
+          summary: loadRes.summary,
+        })
+      );
     } catch {
-      // Keep cached/local state when offline
-      const queue = await getOfflineQueue();
+      // Load cached route when offline
+      const [cachedRaw, queue] = await Promise.all([
+        AsyncStorage.getItem(ROUTE_CACHE_KEY),
+        getOfflineQueue(),
+      ]);
+      if (cachedRaw) {
+        try {
+          const cached = JSON.parse(cachedRaw);
+          setTodayIST(cached.todayIST || '');
+          setLockoutTime(cached.lockoutTime || '07:00');
+          setIsLockedOut(Boolean(cached.isLockedOut));
+          setStops(cached.stops || []);
+          setLoadSummary(cached.summary || []);
+        } catch {
+          // ignore corrupt cache
+        }
+      }
       setPendingSyncCount(queue.length);
     } finally {
       setRefreshing(false);

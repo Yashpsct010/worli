@@ -18,6 +18,8 @@ export interface StopItem {
   quantity: number;
   pricePaise: number;
   source: 'SUBSCRIPTION' | 'ADDON';
+  offerId?: string;
+  discountPaise?: number;
 }
 
 /**
@@ -80,7 +82,42 @@ export async function computeCustomerItemsForDate(
     });
   }
 
-  const totalPaise = items.reduce((sum, item) => sum + item.pricePaise * item.quantity, 0);
+  // Apply active NEW_SUBSCRIBER_FLAT_PRICE offer to the first subscription unit if eligible
+  const subItem = items.find((i) => i.source === 'SUBSCRIPTION');
+  if (subItem) {
+    const flatOffer = await db.offer.findFirst({
+      where: {
+        isActive: true,
+        type: 'NEW_SUBSCRIBER_FLAT_PRICE',
+        startDate: { lte: dateStr },
+        endDate: { gte: dateStr },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (flatOffer && subItem.pricePaise > flatOffer.valuePaise) {
+      const usedCount = await db.offerUsage.count({
+        where: { offerId: flatOffer.id, userId },
+      });
+      const deliveredCount = await db.deliveryStop.count({
+        where: { customerId: userId, status: 'DELIVERED' },
+      });
+      const eligible =
+        usedCount < flatOffer.maxUsesPerUser &&
+        (flatOffer.eligibility !== 'NEW_SUBSCRIBER' || deliveredCount < flatOffer.maxUsesPerUser);
+
+      if (eligible) {
+        const discountPaise = subItem.pricePaise - flatOffer.valuePaise;
+        subItem.offerId = flatOffer.id;
+        subItem.discountPaise = discountPaise;
+      }
+    }
+  }
+
+  const totalPaise = items.reduce(
+    (sum, item) => sum + item.pricePaise * item.quantity - (item.discountPaise || 0),
+    0
+  );
   return { items, totalPaise };
 }
 
@@ -288,17 +325,42 @@ export async function processStopAction(
   });
 
   if (input.status === 'DELIVERED' && stop.totalPaise > 0) {
+    const parsedItems = JSON.parse(stop.itemsJson) as StopItem[];
+    const totalDiscount = parsedItems.reduce((s, it) => s + (it.discountPaise || 0), 0);
+    const offerItem = parsedItems.find((it) => it.offerId && (it.discountPaise || 0) > 0);
+
     await applyWalletTransaction(
       {
         userId: stop.customerId,
         type: 'DEBIT',
         direction: 'OUT',
         amountPaise: stop.totalPaise,
-        description: `Milk delivery on ${stop.deliveryDate}`,
+        description:
+          totalDiscount > 0
+            ? `Milk delivery on ${stop.deliveryDate} (Saved ₹${(totalDiscount / 100).toFixed(0)} via offer)`
+            : `Milk delivery on ${stop.deliveryDate}`,
         idempotencyKey: `delivery:${stop.deliveryDate}:${stop.customerId}`,
       },
       db
     );
+
+    if (offerItem?.offerId && totalDiscount > 0) {
+      const refId = `delivery:${stop.deliveryDate}:${stop.customerId}`;
+      const existingUsage = await db.offerUsage.findFirst({
+        where: { offerId: offerItem.offerId, userId: stop.customerId, referenceId: refId },
+      });
+      if (!existingUsage) {
+        await db.offerUsage.create({
+          data: {
+            offerId: offerItem.offerId,
+            userId: stop.customerId,
+            discountPaise: totalDiscount,
+            referenceId: refId,
+          },
+        });
+      }
+    }
+
     await recordDeliverySuccessForStreak(stop.customerId, stop.deliveryDate, db);
   } else if (input.status === 'NOT_DELIVERED') {
     await resetStreakOnFailure(stop.customerId, db);
