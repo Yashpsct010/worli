@@ -1,0 +1,70 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.layout { display: flex; min-height: 100vh; }
+.sidebar {
+  width: 230px;
+  background: #0f4c81;
+  color: #fff;
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.brand { font-size: 20px; font-weight: 800; margin-bottom: 16px; padding: 0 8px; }
+.nav-btn {
+  background: transparent;
+  border: none;
+  color: #cbd5e1;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nav-btn.active, .nav-btn:hover { background: #1e3a8a; color: #fff; }
+.main { flex: 1; padding: 24px; max-width: 1200px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 16px; }
+.kpi-label { font-size: 12px; color: #64748b; font-weight: 600; }
+.kpi-val { font-size: 26px; font-weight: 800; margin-top: 4px; color: #0f172a; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; }
+th { color: #475569; font-weight: 700; }
+.btn {
+  background: #0f4c81;
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 13px;
+}
+.btn-outline {
+  background: #fff;
+  color: #0f4c81;
+  border: 1px solid #0f4c81;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 13px;
+}
+.input {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  margin-right: 8px;
+}
+.badge { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+.badge-green { background: #dcfce7; color: #166534; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+.badge-amber { background: #fef3c7; color: #92400e; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
