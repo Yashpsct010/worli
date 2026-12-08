@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Worli Dairy",
+    "slug": "worli-dairy",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.worli.dairy",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Worli Dairy uses your location as proof of morning delivery."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Worli Dairy uses your camera to capture delivery proof or product issues."
+        }
+      ]
+    ]
+  }
+}
