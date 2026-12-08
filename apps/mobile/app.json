@@ -25,7 +25,8 @@
         {
           "cameraPermission": "Worli Dairy uses your camera to capture delivery proof or product issues."
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }
