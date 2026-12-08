@@ -20,7 +20,7 @@ export default function App() {
   const [complaints, setComplaints] = useState<any[]>([]);
   const [settings, setSettings] = useState({ orderCutoffTime: '20:00', riderLockoutTime: '07:00' });
 
-  // Forms
+  // Create Forms
   const [newProd, setNewProd] = useState({ name: '', unit: '500 ml', priceRupees: '60' });
   const [newRider, setNewRider] = useState({ name: '', phone: '' });
   const [assignForm, setAssignForm] = useState({ riderId: '', customerId: '', routeOrder: '1' });
@@ -35,6 +35,12 @@ export default function App() {
     endDate: '2027-12-31',
     maxUsesPerUser: '1',
   });
+
+  // Modals (replacing window.prompt)
+  const [editProduct, setEditProduct] = useState<any>(null);
+  const [walletModal, setWalletModal] = useState<{ customer: any; amountRupees: string; direction: 'IN' | 'OUT'; reason: string } | null>(null);
+  const [editOffer, setEditOffer] = useState<any>(null);
+  const [resolveModal, setResolveModal] = useState<{ complaint: any; refundRupees: string; adminNote: string } | null>(null);
 
   const loadData = useCallback(async () => {
     if (!authed) return;
@@ -91,11 +97,11 @@ export default function App() {
 
   if (!authed) {
     return (
-      <div style={{ maxWidth: 400, margin: '80px auto' }} className="card">
-        <h2 style={{ marginTop: 0, color: '#0f4c81' }}>Worli Dairy — Admin Login</h2>
+      <div style={{ maxWidth: 400, margin: '90px auto' }} className="card">
+        <h2 style={{ marginTop: 0, color: '#14532d' }}>Worli Dairy — Ops Console</h2>
         <p style={{ fontSize: 13, color: '#64748b' }}>Test Admin: 9900000001 / OTP: 123456</p>
         {error && <p style={{ color: '#dc2626', fontSize: 13 }}>{error}</p>}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="form-col">
           <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone" />
           <input className="input" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="OTP" />
           <button className="btn" onClick={handleLogin}>Sign In</button>
@@ -107,7 +113,12 @@ export default function App() {
   return (
     <div className="layout">
       <aside className="sidebar">
-        <div className="brand">Worli Dairy Ops</div>
+        <div className="brand">
+          <div>
+            Worli Dairy
+            <span className="brand-sub">Operations Console</span>
+          </div>
+        </div>
         {(['OVERVIEW', 'DEMAND', 'PRODUCTS', 'CUSTOMERS', 'RIDERS', 'OFFERS', 'COMPLAINTS', 'SETTINGS'] as Tab[]).map(
           (t) => (
             <button key={t} className={`nav-btn ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
@@ -132,11 +143,11 @@ export default function App() {
 
         {tab === 'OVERVIEW' && dashboard && (
           <div>
-            <h2>Today&apos;s Operations ({dashboard.todayIST})</h2>
+            <h1 className="page-title">Today&apos;s Operations ({dashboard.todayIST})</h1>
             <div className="kpi-grid">
               <div className="card">
                 <div className="kpi-label">Pending Stops (Before 7 AM)</div>
-                <div className="kpi-val" style={{ color: '#0f4c81' }}>{dashboard.pendingCount}</div>
+                <div className="kpi-val" style={{ color: '#14532d' }}>{dashboard.pendingCount}</div>
               </div>
               <div className="card">
                 <div className="kpi-label">Delivered</div>
@@ -167,7 +178,7 @@ export default function App() {
                 <tbody>
                   {routesToday.map((r) => (
                     <tr key={r.rider.id}>
-                      <td>{r.rider.name} ({r.rider.phone})</td>
+                      <td><strong>{r.rider.name}</strong> ({r.rider.phone})</td>
                       <td><span className="badge badge-green">{r.deliveredCount}</span></td>
                       <td><span className="badge badge-amber">{r.pendingCount}</span></td>
                       <td><span className="badge badge-red">{r.notDeliveredCount}</span></td>
@@ -182,9 +193,9 @@ export default function App() {
 
         {tab === 'DEMAND' && demand && (
           <div className="card">
-            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
+            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
               <div>
-                <h2 style={{ margin: 0 }}>Tomorrow&apos;s Demand Sheet ({demand.dateIST})</h2>
+                <h2 style={{ margin: '0 0 6px' }}>Tomorrow&apos;s Demand Sheet ({demand.dateIST})</h2>
                 <span className={`badge ${demand.isLocked ? 'badge-red' : 'badge-green'}`}>
                   {demand.isLocked ? `LOCKED (Past ${demand.cutoffTime} IST)` : `OPEN (Locks at ${demand.cutoffTime} IST)`}
                 </span>
@@ -209,17 +220,12 @@ export default function App() {
             </div>
             <table>
               <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>Unit</th>
-                  <th>Total Quantity</th>
-                  <th>Value</th>
-                </tr>
+                <tr><th>Product</th><th>Unit</th><th>Total Quantity</th><th>Value</th></tr>
               </thead>
               <tbody>
                 {demand.demand.map((d: any) => (
                   <tr key={d.productId}>
-                    <td>{d.name}</td>
+                    <td><strong>{d.name}</strong></td>
                     <td>{d.unit}</td>
                     <td><strong>{d.totalQuantity}</strong></td>
                     <td>{formatRupees(d.totalPaise)}</td>
@@ -253,7 +259,7 @@ export default function App() {
                     loadData();
                   }}
                 >
-                  Add
+                  Add Product
                 </button>
               </div>
             </div>
@@ -267,7 +273,7 @@ export default function App() {
                 <tbody>
                   {products.map((p) => (
                     <tr key={p.id}>
-                      <td>{p.name}</td>
+                      <td><strong>{p.name}</strong></td>
                       <td>{p.unit}</td>
                       <td>{formatRupees(p.pricePaise)}</td>
                       <td><span className={`badge ${p.isActive ? 'badge-green' : 'badge-red'}`}>{p.isActive ? 'ACTIVE' : 'INACTIVE'}</span></td>
@@ -275,23 +281,14 @@ export default function App() {
                         <div className="row">
                           <button
                             className="btn-outline"
-                            onClick={async () => {
-                              const nextName = window.prompt('Product name:', p.name);
-                              if (!nextName) return;
-                              const nextUnit = window.prompt('Unit:', p.unit);
-                              if (!nextUnit) return;
-                              const nextPrice = window.prompt('Price (₹):', String(p.pricePaise / 100));
-                              if (!nextPrice) return;
-                              await adminFetch(`/admin/products/${p.id}`, {
-                                method: 'PATCH',
-                                body: JSON.stringify({
-                                  name: nextName,
-                                  unit: nextUnit,
-                                  pricePaise: Math.round(Number(nextPrice) * 100),
-                                }),
-                              });
-                              loadData();
-                            }}
+                            onClick={() =>
+                              setEditProduct({
+                                id: p.id,
+                                name: p.name,
+                                unit: p.unit,
+                                priceRupees: String(p.pricePaise / 100),
+                              })
+                            }
                           >
                             Edit
                           </button>
@@ -327,7 +324,7 @@ export default function App() {
               <tbody>
                 {customers.map((c) => (
                   <tr key={c.id}>
-                    <td>{c.name}</td>
+                    <td><strong>{c.name}</strong></td>
                     <td>{c.phone}</td>
                     <td>{c.assignedRider?.name || 'Unassigned'}</td>
                     <td>{c.subscriptions.map((s: any) => `${s.quantity}x ${s.product.name}`).join(', ') || 'None'}</td>
@@ -335,22 +332,14 @@ export default function App() {
                     <td>
                       <button
                         className="btn-outline"
-                        onClick={async () => {
-                          const amt = window.prompt('Enter credit amount in ₹ (negative to debit):', '100');
-                          if (!amt) return;
-                          const reason = window.prompt('Required reason for wallet adjustment:', 'Goodwill credit');
-                          if (!reason) return;
-                          const num = Number(amt);
-                          await adminFetch(`/admin/customers/${c.id}/wallet`, {
-                            method: 'POST',
-                            body: JSON.stringify({
-                              direction: num >= 0 ? 'IN' : 'OUT',
-                              amountPaise: Math.abs(Math.round(num * 100)),
-                              reason,
-                            }),
-                          });
-                          loadData();
-                        }}
+                        onClick={() =>
+                          setWalletModal({
+                            customer: c,
+                            amountRupees: '100',
+                            direction: 'IN',
+                            reason: 'Goodwill credit',
+                          })
+                        }
                       >
                         Credit / Debit
                       </button>
@@ -384,37 +373,15 @@ export default function App() {
             <div className="card">
               <h3>Assign Customer to Rider Route</h3>
               <div className="row">
-                <select
-                  className="input"
-                  value={assignForm.riderId}
-                  onChange={(e) => setAssignForm({ ...assignForm, riderId: e.target.value })}
-                >
+                <select className="input" value={assignForm.riderId} onChange={(e) => setAssignForm({ ...assignForm, riderId: e.target.value })}>
                   <option value="">Select Rider...</option>
-                  {riders.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
+                  {riders.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
-                <select
-                  className="input"
-                  value={assignForm.customerId}
-                  onChange={(e) => setAssignForm({ ...assignForm, customerId: e.target.value })}
-                >
+                <select className="input" value={assignForm.customerId} onChange={(e) => setAssignForm({ ...assignForm, customerId: e.target.value })}>
                   <option value="">Select Customer...</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.phone})
-                    </option>
-                  ))}
+                  {customers.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.phone})</option>)}
                 </select>
-                <input
-                  className="input"
-                  style={{ width: 100 }}
-                  placeholder="Order"
-                  value={assignForm.routeOrder}
-                  onChange={(e) => setAssignForm({ ...assignForm, routeOrder: e.target.value })}
-                />
+                <input className="input" style={{ width: 90 }} placeholder="Order" value={assignForm.routeOrder} onChange={(e) => setAssignForm({ ...assignForm, routeOrder: e.target.value })} />
                 <button
                   className="btn"
                   onClick={async () => {
@@ -422,12 +389,7 @@ export default function App() {
                     await adminFetch(`/admin/riders/${assignForm.riderId}/assign`, {
                       method: 'POST',
                       body: JSON.stringify({
-                        assignments: [
-                          {
-                            customerId: assignForm.customerId,
-                            routeOrder: Number(assignForm.routeOrder) || 1,
-                          },
-                        ],
+                        assignments: [{ customerId: assignForm.customerId, routeOrder: Number(assignForm.routeOrder) || 1 }],
                       }),
                     });
                     loadData();
@@ -438,9 +400,9 @@ export default function App() {
               </div>
             </div>
             <div className="card">
-              <h3>Riders & Assigned Routes</h3>
+              <h3>Riders &amp; Assigned Routes</h3>
               {riders.map((r) => (
-                <div key={r.id} style={{ marginBottom: 14, borderBottom: '1px solid #e2e8f0', paddingBottom: 10 }}>
+                <div key={r.id} style={{ marginBottom: 12, borderBottom: '1px solid #f1f5f9', paddingBottom: 10 }}>
                   <strong>{r.name}</strong> ({r.phone}) — {r.customers.length} assigned customers
                 </div>
               ))}
@@ -452,7 +414,7 @@ export default function App() {
           <div>
             <div className="card">
               <h3>Create Offer</h3>
-              <div className="row" style={{ gap: 8 }}>
+              <div className="row">
                 <input className="input" placeholder="Title" value={newOffer.title} onChange={(e) => setNewOffer({ ...newOffer, title: e.target.value })} />
                 <input className="input" placeholder="Description" value={newOffer.description} onChange={(e) => setNewOffer({ ...newOffer, description: e.target.value })} />
                 <select className="input" value={newOffer.type} onChange={(e) => setNewOffer({ ...newOffer, type: e.target.value })}>
@@ -460,15 +422,15 @@ export default function App() {
                   <option value="NEW_SUBSCRIBER_FLAT_PRICE">NEW_SUBSCRIBER_FLAT_PRICE</option>
                   <option value="PERCENT_DISCOUNT">PERCENT_DISCOUNT</option>
                 </select>
-                <input className="input" style={{ width: 100 }} placeholder="Value (₹)" value={newOffer.valueRupees} onChange={(e) => setNewOffer({ ...newOffer, valueRupees: e.target.value })} />
-                <input className="input" style={{ width: 120 }} placeholder="Min Recharge (₹)" value={newOffer.minRechargeRupees} onChange={(e) => setNewOffer({ ...newOffer, minRechargeRupees: e.target.value })} />
+                <input className="input" style={{ width: 95 }} placeholder="Value (₹)" value={newOffer.valueRupees} onChange={(e) => setNewOffer({ ...newOffer, valueRupees: e.target.value })} />
+                <input className="input" style={{ width: 115 }} placeholder="Min Recharge (₹)" value={newOffer.minRechargeRupees} onChange={(e) => setNewOffer({ ...newOffer, minRechargeRupees: e.target.value })} />
                 <select className="input" value={newOffer.eligibility} onChange={(e) => setNewOffer({ ...newOffer, eligibility: e.target.value })}>
                   <option value="ALL">ALL</option>
                   <option value="NEW_SUBSCRIBER">NEW_SUBSCRIBER</option>
                 </select>
-                <input className="input" style={{ width: 130 }} placeholder="Start (YYYY-MM-DD)" value={newOffer.startDate} onChange={(e) => setNewOffer({ ...newOffer, startDate: e.target.value })} />
-                <input className="input" style={{ width: 130 }} placeholder="End (YYYY-MM-DD)" value={newOffer.endDate} onChange={(e) => setNewOffer({ ...newOffer, endDate: e.target.value })} />
-                <input className="input" style={{ width: 90 }} placeholder="Max Uses" value={newOffer.maxUsesPerUser} onChange={(e) => setNewOffer({ ...newOffer, maxUsesPerUser: e.target.value })} />
+                <input className="input" style={{ width: 125 }} placeholder="Start" value={newOffer.startDate} onChange={(e) => setNewOffer({ ...newOffer, startDate: e.target.value })} />
+                <input className="input" style={{ width: 125 }} placeholder="End" value={newOffer.endDate} onChange={(e) => setNewOffer({ ...newOffer, endDate: e.target.value })} />
+                <input className="input" style={{ width: 85 }} placeholder="Max Uses" value={newOffer.maxUsesPerUser} onChange={(e) => setNewOffer({ ...newOffer, maxUsesPerUser: e.target.value })} />
                 <button
                   className="btn"
                   onClick={async () => {
@@ -496,15 +458,15 @@ export default function App() {
             </div>
 
             <div className="card">
-              <h3>Offers & Usage Analytics</h3>
+              <h3>Offers &amp; Usage Analytics</h3>
               <table>
                 <thead>
-                  <tr><th>Title</th><th>Type</th><th>Customers Used</th><th>Total Discount</th><th>Status</th><th>Action</th></tr>
+                  <tr><th>Title</th><th>Type</th><th>Customers Used</th><th>Total Discount</th><th>Status</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
                   {offers.map((o) => (
                     <tr key={o.id}>
-                      <td>{o.title}</td>
+                      <td><strong>{o.title}</strong></td>
                       <td>{o.type}</td>
                       <td>{o.uniqueCustomersCount}</td>
                       <td>{formatRupees(o.totalDiscountPaise)}</td>
@@ -513,23 +475,14 @@ export default function App() {
                         <div className="row">
                           <button
                             className="btn-outline"
-                            onClick={async () => {
-                              const nextTitle = window.prompt('Offer title:', o.title);
-                              if (!nextTitle) return;
-                              const nextVal = window.prompt('Value (₹):', String(o.valuePaise / 100));
-                              if (!nextVal) return;
-                              const nextEnd = window.prompt('End Date (YYYY-MM-DD):', o.endDate);
-                              if (!nextEnd) return;
-                              await adminFetch(`/admin/offers/${o.id}`, {
-                                method: 'PATCH',
-                                body: JSON.stringify({
-                                  title: nextTitle,
-                                  valuePaise: Math.round(Number(nextVal) * 100),
-                                  endDate: nextEnd,
-                                }),
-                              });
-                              loadData();
-                            }}
+                            onClick={() =>
+                              setEditOffer({
+                                id: o.id,
+                                title: o.title,
+                                valueRupees: String(o.valuePaise / 100),
+                                endDate: o.endDate,
+                              })
+                            }
                           >
                             Edit
                           </button>
@@ -566,7 +519,7 @@ export default function App() {
                 {complaints.map((c) => (
                   <tr key={c.id}>
                     <td>{c.deliveryDate}</td>
-                    <td>{c.user.name}</td>
+                    <td><strong>{c.user.name}</strong></td>
                     <td>{c.category}</td>
                     <td>{c.description}</td>
                     <td><span className={`badge ${c.status === 'RESOLVED' ? 'badge-green' : 'badge-amber'}`}>{c.status}</span></td>
@@ -574,17 +527,9 @@ export default function App() {
                       {c.status === 'OPEN' && (
                         <button
                           className="btn-outline"
-                          onClick={async () => {
-                            const refund = window.prompt('Refund amount in ₹ (0 for no refund):', '60');
-                            if (refund === null) return;
-                            await adminFetch(`/admin/complaints/${c.id}/resolve`, {
-                              method: 'POST',
-                              body: JSON.stringify({ refundPaise: Math.round(Number(refund) * 100) }),
-                            });
-                            loadData();
-                          }}
+                          onClick={() => setResolveModal({ complaint: c, refundRupees: '60', adminNote: 'Refunded to wallet' })}
                         >
-                          Resolve & Refund
+                          Resolve &amp; Refund
                         </button>
                       )}
                     </td>
@@ -596,36 +541,23 @@ export default function App() {
         )}
 
         {tab === 'SETTINGS' && (
-          <div className="card" style={{ maxWidth: 500 }}>
+          <div className="card" style={{ maxWidth: 480 }}>
             <h3>IST Operational Cutoffs</h3>
             <p style={{ fontSize: 13, color: '#64748b' }}>All times are enforced server-side in Asia/Kolkata (IST).</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <label>
-                Nightly Order Cutoff (HH:MM IST)
-                <input
-                  className="input"
-                  style={{ display: 'block', marginTop: 4 }}
-                  value={settings.orderCutoffTime}
-                  onChange={(e) => setSettings({ ...settings, orderCutoffTime: e.target.value })}
-                />
-              </label>
-              <label>
-                Morning Rider Lockout (HH:MM IST)
-                <input
-                  className="input"
-                  style={{ display: 'block', marginTop: 4 }}
-                  value={settings.riderLockoutTime}
-                  onChange={(e) => setSettings({ ...settings, riderLockoutTime: e.target.value })}
-                />
-              </label>
+            <div className="form-col">
+              <div>
+                <span className="field-label">Nightly Order Cutoff (HH:MM IST)</span>
+                <input className="input" style={{ width: '100%' }} value={settings.orderCutoffTime} onChange={(e) => setSettings({ ...settings, orderCutoffTime: e.target.value })} />
+              </div>
+              <div>
+                <span className="field-label">Morning Rider Lockout (HH:MM IST)</span>
+                <input className="input" style={{ width: '100%' }} value={settings.riderLockoutTime} onChange={(e) => setSettings({ ...settings, riderLockoutTime: e.target.value })} />
+              </div>
               <button
                 className="btn"
                 onClick={async () => {
-                  await adminFetch('/admin/settings', {
-                    method: 'PATCH',
-                    body: JSON.stringify(settings),
-                  });
-                  alert('Settings saved!');
+                  await adminFetch('/admin/settings', { method: 'PATCH', body: JSON.stringify(settings) });
+                  loadData();
                 }}
               >
                 Save Settings
@@ -634,6 +566,176 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Edit Product Modal */}
+      {editProduct && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <h3>Edit Product</h3>
+            <div className="form-col">
+              <div>
+                <span className="field-label">Name</span>
+                <input className="input" style={{ width: '100%' }} value={editProduct.name} onChange={(e) => setEditProduct({ ...editProduct, name: e.target.value })} />
+              </div>
+              <div>
+                <span className="field-label">Unit</span>
+                <input className="input" style={{ width: '100%' }} value={editProduct.unit} onChange={(e) => setEditProduct({ ...editProduct, unit: e.target.value })} />
+              </div>
+              <div>
+                <span className="field-label">Price (₹)</span>
+                <input className="input" style={{ width: '100%' }} value={editProduct.priceRupees} onChange={(e) => setEditProduct({ ...editProduct, priceRupees: e.target.value })} />
+              </div>
+              <div className="row" style={{ justifyContent: 'flex-end' }}>
+                <button className="btn-outline" onClick={() => setEditProduct(null)}>Cancel</button>
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    await adminFetch(`/admin/products/${editProduct.id}`, {
+                      method: 'PATCH',
+                      body: JSON.stringify({
+                        name: editProduct.name,
+                        unit: editProduct.unit,
+                        pricePaise: Math.round(Number(editProduct.priceRupees) * 100),
+                      }),
+                    });
+                    setEditProduct(null);
+                    loadData();
+                  }}
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Wallet Adjustment Modal */}
+      {walletModal && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <h3>Adjust Wallet: {walletModal.customer.name}</h3>
+            <div className="form-col">
+              <div>
+                <span className="field-label">Type</span>
+                <select className="input" style={{ width: '100%' }} value={walletModal.direction} onChange={(e) => setWalletModal({ ...walletModal, direction: e.target.value as 'IN' | 'OUT' })}>
+                  <option value="IN">Credit (+)</option>
+                  <option value="OUT">Debit (-)</option>
+                </select>
+              </div>
+              <div>
+                <span className="field-label">Amount (₹)</span>
+                <input className="input" style={{ width: '100%' }} value={walletModal.amountRupees} onChange={(e) => setWalletModal({ ...walletModal, amountRupees: e.target.value })} />
+              </div>
+              <div>
+                <span className="field-label">Required Reason</span>
+                <input className="input" style={{ width: '100%' }} value={walletModal.reason} onChange={(e) => setWalletModal({ ...walletModal, reason: e.target.value })} />
+              </div>
+              <div className="row" style={{ justifyContent: 'flex-end' }}>
+                <button className="btn-outline" onClick={() => setWalletModal(null)}>Cancel</button>
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    await adminFetch(`/admin/customers/${walletModal.customer.id}/wallet`, {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        direction: walletModal.direction,
+                        amountPaise: Math.round(Number(walletModal.amountRupees) * 100),
+                        reason: walletModal.reason,
+                      }),
+                    });
+                    setWalletModal(null);
+                    loadData();
+                  }}
+                >
+                  Apply Adjustment
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Offer Modal */}
+      {editOffer && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <h3>Edit Offer</h3>
+            <div className="form-col">
+              <div>
+                <span className="field-label">Title</span>
+                <input className="input" style={{ width: '100%' }} value={editOffer.title} onChange={(e) => setEditOffer({ ...editOffer, title: e.target.value })} />
+              </div>
+              <div>
+                <span className="field-label">Value (₹)</span>
+                <input className="input" style={{ width: '100%' }} value={editOffer.valueRupees} onChange={(e) => setEditOffer({ ...editOffer, valueRupees: e.target.value })} />
+              </div>
+              <div>
+                <span className="field-label">End Date (YYYY-MM-DD)</span>
+                <input className="input" style={{ width: '100%' }} value={editOffer.endDate} onChange={(e) => setEditOffer({ ...editOffer, endDate: e.target.value })} />
+              </div>
+              <div className="row" style={{ justifyContent: 'flex-end' }}>
+                <button className="btn-outline" onClick={() => setEditOffer(null)}>Cancel</button>
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    await adminFetch(`/admin/offers/${editOffer.id}`, {
+                      method: 'PATCH',
+                      body: JSON.stringify({
+                        title: editOffer.title,
+                        valuePaise: Math.round(Number(editOffer.valueRupees) * 100),
+                        endDate: editOffer.endDate,
+                      }),
+                    });
+                    setEditOffer(null);
+                    loadData();
+                  }}
+                >
+                  Save Offer
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Resolve Complaint Modal */}
+      {resolveModal && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <h3>Resolve Complaint</h3>
+            <div className="form-col">
+              <div>
+                <span className="field-label">Wallet Refund (₹, 0 for none)</span>
+                <input className="input" style={{ width: '100%' }} value={resolveModal.refundRupees} onChange={(e) => setResolveModal({ ...resolveModal, refundRupees: e.target.value })} />
+              </div>
+              <div>
+                <span className="field-label">Admin Note</span>
+                <input className="input" style={{ width: '100%' }} value={resolveModal.adminNote} onChange={(e) => setResolveModal({ ...resolveModal, adminNote: e.target.value })} />
+              </div>
+              <div className="row" style={{ justifyContent: 'flex-end' }}>
+                <button className="btn-outline" onClick={() => setResolveModal(null)}>Cancel</button>
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    await adminFetch(`/admin/complaints/${resolveModal.complaint.id}/resolve`, {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        refundPaise: Math.round(Number(resolveModal.refundRupees) * 100),
+                        adminNote: resolveModal.adminNote,
+                      }),
+                    });
+                    setResolveModal(null);
+                    loadData();
+                  }}
+                >
+                  Confirm Resolution
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

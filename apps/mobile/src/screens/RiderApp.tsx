@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
@@ -111,7 +112,6 @@ export function RiderApp({ user, onLogout }: Props) {
         })
       );
     } catch {
-      // Load cached route when offline
       const [cachedRaw, queue] = await Promise.all([
         AsyncStorage.getItem(ROUTE_CACHE_KEY),
         getOfflineQueue(),
@@ -221,7 +221,6 @@ export function RiderApp({ user, onLogout }: Props) {
       idempotencyKey,
     };
 
-    // Optimistically update local UI
     setStops((prev) =>
       prev.map((s) => (s.id === stop.id ? { ...s, status, reason: reason ?? null } : s))
     );
@@ -251,42 +250,85 @@ export function RiderApp({ user, onLogout }: Props) {
     }
   };
 
+  const completedCount = stops.filter((s) => s.status !== 'PENDING').length;
+
   return (
     <SafeAreaView style={styles.container}>
-      {/* High-contrast Rider Header */}
+      {/* Pre-Dawn Ergonomic Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>Rider: {user.name}</Text>
+        <View style={{ flex: 1 }}>
+          <View style={[styles.row, { gap: 8 }]}>
+            <Text style={styles.headerTitle}>{user.name}</Text>
+            <View
+              style={[
+                styles.netPill,
+                { backgroundColor: isOnline ? '#064E3B' : '#78350F' },
+              ]}
+            >
+              <Ionicons
+                name={isOnline ? 'wifi' : 'cloud-offline'}
+                size={12}
+                color={isOnline ? '#34D399' : '#FBBF24'}
+              />
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: '800',
+                  color: isOnline ? '#34D399' : '#FBBF24',
+                }}
+              >
+                {isOnline ? 'ONLINE' : 'OFFLINE'}
+              </Text>
+            </View>
+          </View>
           <Text style={styles.headerSub}>
-            {todayIST || 'Today'} • Lockout {lockoutTime} IST • {isOnline ? 'ONLINE' : 'OFFLINE'}
+            {todayIST || 'Today'} • Lockout {lockoutTime} IST • {completedCount}/{stops.length} done
           </Text>
         </View>
         <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
-          <Text style={styles.logoutText}>Sign Out</Text>
+          <Ionicons name="log-out-outline" size={20} color="#F8FAFC" />
         </TouchableOpacity>
+      </View>
+
+      {/* Progress Bar */}
+      <View style={styles.progressTrack}>
+        <View
+          style={[
+            styles.progressFill,
+            { width: `${stops.length > 0 ? (completedCount / stops.length) * 100 : 0}%` },
+          ]}
+        />
       </View>
 
       {pendingSyncCount > 0 && (
         <TouchableOpacity style={styles.syncBanner} onPress={handleSyncQueue}>
+          <Ionicons name="sync" size={16} color="#0F172A" />
           <Text style={styles.syncText}>
-            {pendingSyncCount} offline action(s) pending sync — Tap to Sync Now
+            {pendingSyncCount} offline action(s) pending — Tap to Sync
           </Text>
         </TouchableOpacity>
       )}
 
       {isLockedOut && (
         <View style={styles.lockoutBanner}>
+          <Ionicons name="lock-closed" size={15} color="#fff" />
           <Text style={styles.lockoutText}>
-            7:00 AM IST Lockout Active — Open stops marked Not Delivered (missed delivery window).
+            {lockoutTime} IST Lockout Active — Open stops marked missed delivery window
           </Text>
         </View>
       )}
 
+      {/* Segmented Switcher */}
       <View style={styles.tabRow}>
         <TouchableOpacity
           style={[styles.topTab, tab === 'ROUTE' && styles.topTabActive]}
           onPress={() => setTab('ROUTE')}
         >
+          <Ionicons
+            name="navigate-circle"
+            size={18}
+            color={tab === 'ROUTE' ? '#090D16' : '#94A3B8'}
+          />
           <Text style={[styles.topTabText, tab === 'ROUTE' && styles.topTabTextActive]}>
             Route ({stops.length})
           </Text>
@@ -295,14 +337,20 @@ export function RiderApp({ user, onLogout }: Props) {
           style={[styles.topTab, tab === 'LOAD' && styles.topTabActive]}
           onPress={() => setTab('LOAD')}
         >
+          <Ionicons
+            name="cube"
+            size={18}
+            color={tab === 'LOAD' ? '#090D16' : '#94A3B8'}
+          />
           <Text style={[styles.topTabText, tab === 'LOAD' && styles.topTabTextActive]}>
-            Hub Load Summary
+            Hub Load
           </Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={styles.body}
+        contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadRoute} />}
       >
         {tab === 'LOAD' ? (
@@ -310,10 +358,13 @@ export function RiderApp({ user, onLogout }: Props) {
             <Text style={styles.cardTitle}>Pick Up From Hub</Text>
             {loadSummary.map((item) => (
               <View key={item.productId} style={styles.loadRow}>
-                <Text style={styles.loadName}>
-                  {item.name} ({item.unit})
-                </Text>
-                <Text style={styles.loadQty}>× {item.quantity}</Text>
+                <View>
+                  <Text style={styles.loadName}>{item.name}</Text>
+                  <Text style={styles.loadUnit}>{item.unit}</Text>
+                </View>
+                <View style={styles.qtyBadge}>
+                  <Text style={styles.loadQty}>×{item.quantity}</Text>
+                </View>
               </View>
             ))}
           </View>
@@ -321,10 +372,13 @@ export function RiderApp({ user, onLogout }: Props) {
           stops.map((stop, index) => (
             <View key={stop.id} style={styles.card}>
               <View style={styles.rowBetween}>
-                <Text style={styles.stopNum}>
-                  #{index + 1} • {stop.customer.name}
-                </Text>
-                <Text
+                <View style={[styles.row, { gap: 8 }]}>
+                  <View style={styles.numCircle}>
+                    <Text style={styles.numCircleText}>{index + 1}</Text>
+                  </View>
+                  <Text style={styles.stopNum}>{stop.customer.name}</Text>
+                </View>
+                <View
                   style={[
                     styles.statusBadge,
                     stop.status === 'DELIVERED'
@@ -334,12 +388,15 @@ export function RiderApp({ user, onLogout }: Props) {
                       : styles.badgeBlue,
                   ]}
                 >
-                  {stop.status}
-                </Text>
+                  <Text style={styles.statusBadgeText}>{stop.status}</Text>
+                </View>
               </View>
 
               <Text style={styles.address}>{stop.customer.address}</Text>
-              <Text style={styles.instructions}>Note: {stop.instructions}</Text>
+              <View style={styles.noteBox}>
+                <Ionicons name="information-circle" size={15} color="#FBBF24" />
+                <Text style={styles.instructions}>{stop.instructions}</Text>
+              </View>
 
               <View style={styles.itemsBox}>
                 {stop.items.map((it, idx) => (
@@ -351,9 +408,9 @@ export function RiderApp({ user, onLogout }: Props) {
 
               {stop.reason && <Text style={styles.reasonText}>Reason: {stop.reason}</Text>}
 
-              <View style={[styles.row, { gap: 8, marginTop: 10 }]}>
+              <View style={[styles.row, { gap: 8, marginTop: 12 }]}>
                 <TouchableOpacity style={styles.mapBtn} onPress={() => openInMaps(stop)}>
-                  <Text style={styles.mapBtnText}>Maps</Text>
+                  <Ionicons name="navigate" size={18} color="#fff" />
                 </TouchableOpacity>
 
                 {stop.status === 'PENDING' && (
@@ -363,20 +420,22 @@ export function RiderApp({ user, onLogout }: Props) {
                       disabled={isLockedOut}
                       onPress={() => submitStopAction(stop, 'DELIVERED', undefined, false)}
                     >
-                      <Text style={styles.btnWhiteText}>Delivered (GPS)</Text>
+                      <Ionicons name="checkmark-circle" size={18} color="#fff" />
+                      <Text style={styles.btnWhiteText}>Delivered</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={[styles.mapBtn, isLockedOut && styles.disabledBtn]}
+                      style={[styles.photoBtn, isLockedOut && styles.disabledBtn]}
                       disabled={isLockedOut}
                       onPress={() => submitStopAction(stop, 'DELIVERED', undefined, true)}
                     >
-                      <Text style={styles.mapBtnText}>Photo</Text>
+                      <Ionicons name="camera" size={18} color="#E2E8F0" />
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={[styles.failBtn]}
+                      style={styles.failBtn}
                       onPress={() => setNotDeliveredStop(stop)}
                     >
-                      <Text style={styles.btnWhiteText}>Not Delivered</Text>
+                      <Ionicons name="close-circle" size={18} color="#fff" />
+                      <Text style={styles.btnWhiteText}>Missed</Text>
                     </TouchableOpacity>
                   </>
                 )}
@@ -388,8 +447,8 @@ export function RiderApp({ user, onLogout }: Props) {
 
       <Modal visible={!!notDeliveredStop} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Select Reason</Text>
+          <View style={styles.modalSheet}>
+            <Text style={styles.modalTitle}>Why was it not delivered?</Text>
             {NOT_DELIVERED_REASONS.map((reason) => (
               <TouchableOpacity
                 key={reason}
@@ -401,12 +460,10 @@ export function RiderApp({ user, onLogout }: Props) {
                 }}
               >
                 <Text style={styles.reasonOptionText}>{reason}</Text>
+                <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
               </TouchableOpacity>
             ))}
-            <TouchableOpacity
-              style={styles.cancelBtn}
-              onPress={() => setNotDeliveredStop(null)}
-            >
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => setNotDeliveredStop(null)}>
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
           </View>
@@ -417,62 +474,167 @@ export function RiderApp({ user, onLogout }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0F172A' },
+  container: { flex: 1, backgroundColor: '#090D16' },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 16,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#131B2E',
   },
   headerTitle: { color: '#F8FAFC', fontSize: 18, fontWeight: '800' },
-  headerSub: { color: '#94A3B8', fontSize: 12, marginTop: 2 },
-  logoutBtn: { backgroundColor: '#334155', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  logoutText: { color: '#F8FAFC', fontSize: 12, fontWeight: '600' },
-  syncBanner: { backgroundColor: '#F59E0B', padding: 10 },
-  syncText: { color: '#0F172A', fontWeight: '800', fontSize: 13, textAlign: 'center' },
-  lockoutBanner: { backgroundColor: '#DC2626', padding: 10 },
-  lockoutText: { color: '#fff', fontWeight: '700', fontSize: 12, textAlign: 'center' },
-  tabRow: { flexDirection: 'row', backgroundColor: '#1E293B', paddingHorizontal: 16, paddingBottom: 10, gap: 10 },
-  topTab: { flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: '#334155', alignItems: 'center' },
+  headerSub: { color: '#94A3B8', fontSize: 12, marginTop: 3 },
+  netPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  logoutBtn: { backgroundColor: '#1E293B', padding: 9, borderRadius: 10 },
+  progressTrack: { height: 4, backgroundColor: '#1E293B' },
+  progressFill: { height: 4, backgroundColor: '#10B981' },
+  syncBanner: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F59E0B',
+    padding: 10,
+  },
+  syncText: { color: '#0F172A', fontWeight: '800', fontSize: 13 },
+  lockoutBanner: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#DC2626',
+    padding: 10,
+  },
+  lockoutText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  tabRow: {
+    flexDirection: 'row',
+    backgroundColor: '#131B2E',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  topTab: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: '#1E293B',
+  },
   topTabActive: { backgroundColor: '#38BDF8' },
-  topTabText: { color: '#CBD5E1', fontWeight: '700' },
-  topTabTextActive: { color: '#0F172A' },
+  topTabText: { color: '#94A3B8', fontWeight: '700', fontSize: 14 },
+  topTabTextActive: { color: '#090D16' },
   body: { flex: 1, padding: 14 },
-  card: { backgroundColor: '#1E293B', borderRadius: 14, padding: 14, marginBottom: 12 },
-  cardTitle: { color: '#F8FAFC', fontSize: 16, fontWeight: '700', marginBottom: 10 },
+  card: {
+    backgroundColor: '#131B2E',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  cardTitle: { color: '#F8FAFC', fontSize: 16, fontWeight: '800', marginBottom: 10 },
   loadRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 10,
+    alignItems: 'center',
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: '#1E293B',
   },
-  loadName: { color: '#E2E8F0', fontSize: 15, fontWeight: '600' },
+  loadName: { color: '#F8FAFC', fontSize: 15, fontWeight: '700' },
+  loadUnit: { color: '#94A3B8', fontSize: 12, marginTop: 2 },
+  qtyBadge: { backgroundColor: '#0284C725', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
   loadQty: { color: '#38BDF8', fontSize: 18, fontWeight: '800' },
   row: { flexDirection: 'row', alignItems: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  numCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#38BDF825',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  numCircleText: { color: '#38BDF8', fontWeight: '800', fontSize: 13 },
   stopNum: { color: '#F8FAFC', fontSize: 16, fontWeight: '800' },
-  statusBadge: { fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  badgeGreen: { backgroundColor: '#16A34A', color: '#fff' },
-  badgeRed: { backgroundColor: '#DC2626', color: '#fff' },
-  badgeBlue: { backgroundColor: '#0284C7', color: '#fff' },
-  address: { color: '#CBD5E1', fontSize: 13, marginTop: 6 },
-  instructions: { color: '#FBBF24', fontSize: 13, fontWeight: '600', marginTop: 4 },
-  itemsBox: { backgroundColor: '#0F172A', padding: 10, borderRadius: 8, marginTop: 8 },
-  itemLine: { color: '#E2E8F0', fontSize: 13, marginBottom: 2 },
-  reasonText: { color: '#FCA5A5', fontSize: 12, marginTop: 6 },
-  mapBtn: { backgroundColor: '#475569', paddingHorizontal: 14, paddingVertical: 12, borderRadius: 10 },
-  mapBtnText: { color: '#fff', fontWeight: '700' },
-  deliverBtn: { flex: 1, backgroundColor: '#16A34A', paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
-  failBtn: { flex: 1, backgroundColor: '#DC2626', paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
-  disabledBtn: { opacity: 0.4 },
-  btnWhiteText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 20 },
-  modalCard: { backgroundColor: '#1E293B', borderRadius: 16, padding: 18 },
-  modalTitle: { color: '#F8FAFC', fontSize: 18, fontWeight: '800', marginBottom: 12 },
-  reasonOption: { backgroundColor: '#334155', padding: 14, borderRadius: 10, marginBottom: 10 },
-  reasonOptionText: { color: '#F8FAFC', fontSize: 15, fontWeight: '600' },
-  cancelBtn: { padding: 12, alignItems: 'center' },
-  cancelBtnText: { color: '#94A3B8', fontWeight: '700' },
+  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  statusBadgeText: { fontSize: 11, fontWeight: '800', color: '#fff' },
+  badgeGreen: { backgroundColor: '#10B981' },
+  badgeRed: { backgroundColor: '#EF4444' },
+  badgeBlue: { backgroundColor: '#0284C7' },
+  address: { color: '#CBD5E1', fontSize: 13, marginTop: 8, lineHeight: 18 },
+  noteBox: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  instructions: { color: '#FBBF24', fontSize: 13, fontWeight: '700' },
+  itemsBox: { backgroundColor: '#090D16', padding: 12, borderRadius: 12, marginTop: 10 },
+  itemLine: { color: '#E2E8F0', fontSize: 13, marginBottom: 3, fontWeight: '600' },
+  reasonText: { color: '#FCA5A5', fontSize: 12, marginTop: 8, fontWeight: '600' },
+  mapBtn: {
+    backgroundColor: '#1E293B',
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  photoBtn: {
+    backgroundColor: '#1E293B',
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deliverBtn: {
+    flex: 1,
+    height: 48,
+    flexDirection: 'row',
+    gap: 6,
+    backgroundColor: '#10B981',
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  failBtn: {
+    flex: 1,
+    height: 48,
+    flexDirection: 'row',
+    gap: 6,
+    backgroundColor: '#EF4444',
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  disabledBtn: { opacity: 0.35 },
+  btnWhiteText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' },
+  modalSheet: {
+    backgroundColor: '#131B2E',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: 28,
+  },
+  modalTitle: { color: '#F8FAFC', fontSize: 18, fontWeight: '800', marginBottom: 14 },
+  reasonOption: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 10,
+  },
+  reasonOptionText: { color: '#F8FAFC', fontSize: 15, fontWeight: '700', textTransform: 'capitalize' },
+  cancelBtn: { padding: 14, alignItems: 'center' },
+  cancelBtnText: { color: '#94A3B8', fontWeight: '700', fontSize: 15 },
 });

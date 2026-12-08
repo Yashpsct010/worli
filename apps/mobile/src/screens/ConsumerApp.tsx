@@ -12,9 +12,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { WebView } from 'react-native-webview';
 import { apiFetch, formatRupees } from '../api/client';
+import { COLORS, SHADOW } from '../theme';
 
 interface Product {
   id: string;
@@ -83,11 +85,13 @@ interface Props {
 }
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const INSTRUCTION_PRESETS = [
-  'Leave at the door',
-  'Ring the bell',
-  'Hang bag on the gate',
-];
+const INSTRUCTION_PRESETS = ['Leave at the door', 'Ring the bell', 'Hang bag on the gate'];
+
+function getCategoryIcon(category: string): keyof typeof Ionicons.glyphMap {
+  if (category === 'MILK') return 'water';
+  if (category === 'GHEE' || category === 'BUTTER') return 'flame';
+  return 'nutrition';
+}
 
 export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
   const [tab, setTab] = useState<'HOME' | 'CATALOGUE' | 'CALENDAR' | 'WALLET'>('HOME');
@@ -96,6 +100,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
   const [products, setProducts] = useState<Product[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [calendarDays, setCalendarDays] = useState<CalendarDay[]>([]);
+  const [selectedCalDay, setSelectedCalDay] = useState<CalendarDay | null>(null);
   const [wallet, setWallet] = useState<{
     balancePaise: number;
     isLowBalance: boolean;
@@ -351,52 +356,80 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
 
   const streak = user.streak?.currentStreak ?? 0;
   const nextMilestone = streak < 7 ? 7 : streak < 30 ? 30 : 90;
+  const claimedMilestones: number[] = user.streak?.claimedMilestones
+    ? JSON.parse(user.streak.claimedMilestones)
+    : [];
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header */}
+      {/* Top Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>Hi, {user.name}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerGreeting}>Good Morning, {user.name.split(' ')[0]}</Text>
           <Text style={styles.headerSub}>
-            IST {istMeta.todayIST} • Cutoff {istMeta.orderCutoffTime}
+            {istMeta.todayIST} IST • Cutoff {istMeta.orderCutoffTime}
           </Text>
         </View>
-        <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
-          <Text style={styles.logoutText}>Sign Out</Text>
+        <TouchableOpacity style={styles.walletPill} onPress={() => setTab('WALLET')}>
+          <Ionicons name="wallet" size={14} color={COLORS.primary} />
+          <Text style={styles.walletPillText}>
+            {wallet ? formatRupees(wallet.balancePaise) : '₹0'}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.iconBtn} onPress={onLogout}>
+          <Ionicons name="log-out-outline" size={20} color="#fff" />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={styles.body}
+        contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadAll} />}
       >
         {istMeta.isAfterCutoff && (
-          <View style={styles.warningBanner}>
-            <Text style={styles.warningTitle}>After {istMeta.orderCutoffTime} IST Cutoff</Text>
-            <Text style={styles.warningText}>
-              Tomorrow is locked for procurement. Any changes made now apply from {istMeta.earliestEditableDate}.
-            </Text>
+          <View style={styles.alertAmber}>
+            <Ionicons name="time" size={18} color="#92400E" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.alertAmberTitle}>Past {istMeta.orderCutoffTime} IST Cutoff</Text>
+              <Text style={styles.alertAmberText}>
+                Tomorrow is locked for packing. Edits apply from {istMeta.earliestEditableDate}.
+              </Text>
+            </View>
           </View>
         )}
 
         {wallet?.isLowBalance && (
-          <TouchableOpacity style={styles.dangerBanner} onPress={() => setTab('WALLET')}>
-            <Text style={styles.dangerTitle}>Low Wallet Balance ({formatRupees(wallet.balancePaise)})</Text>
-            <Text style={styles.dangerText}>
-              Covers less than 2 days of your subscription. Tap to recharge now.
-            </Text>
+          <TouchableOpacity style={styles.alertRed} onPress={() => setTab('WALLET')}>
+            <Ionicons name="warning" size={18} color="#991B1B" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.alertRedTitle}>
+                Low Balance ({formatRupees(wallet.balancePaise)})
+              </Text>
+              <Text style={styles.alertRedText}>
+                Covers less than 2 days of deliveries. Tap to recharge.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#991B1B" />
           </TouchableOpacity>
         )}
 
         {tab === 'HOME' && (
           <View>
-            {/* Streak Card */}
-            <View style={styles.streakCard}>
-              <Text style={styles.streakCount}>{streak} Day Delivery Streak</Text>
-              <Text style={styles.streakSub}>
-                {nextMilestone - streak} more days to unlock your {nextMilestone}-day milestone reward!
-              </Text>
+            {/* Streak Hero Card */}
+            <View style={[styles.streakCard, SHADOW]}>
+              <View style={styles.rowBetween}>
+                <View style={[styles.row, { gap: 8 }]}>
+                  <View style={styles.flameCircle}>
+                    <Ionicons name="flame" size={20} color="#FBBF24" />
+                  </View>
+                  <View>
+                    <Text style={styles.streakCount}>{streak} Day Delivery Streak</Text>
+                    <Text style={styles.streakSub}>
+                      {nextMilestone - streak} days to {nextMilestone}-day reward
+                    </Text>
+                  </View>
+                </View>
+              </View>
               <View style={styles.progressTrack}>
                 <View
                   style={[
@@ -405,30 +438,25 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
                   ]}
                 />
               </View>
-              <View style={[styles.row, { gap: 8, marginTop: 10, flexWrap: 'wrap' }]}>
+              <View style={[styles.row, { gap: 8, marginTop: 12, flexWrap: 'wrap' }]}>
                 {[7, 30, 90].map((m) => {
-                  const claimed: number[] = user.streak?.claimedMilestones
-                    ? JSON.parse(user.streak.claimedMilestones)
-                    : [];
-                  const earned = claimed.includes(m) || streak >= m;
+                  const earned = claimedMilestones.includes(m) || streak >= m;
                   return (
                     <View
                       key={m}
-                      style={{
-                        backgroundColor: earned ? '#34D399' : '#1E3A8A',
-                        paddingHorizontal: 10,
-                        paddingVertical: 4,
-                        borderRadius: 12,
-                      }}
+                      style={[
+                        styles.badgePill,
+                        { backgroundColor: earned ? '#34D399' : 'rgba(255,255,255,0.14)' },
+                      ]}
                     >
                       <Text
                         style={{
                           fontSize: 11,
                           fontWeight: '700',
-                          color: earned ? '#064E3B' : '#93C5FD',
+                          color: earned ? '#064E3B' : '#E2E8F0',
                         }}
                       >
-                        {earned ? `★ ${m}-Day Badge` : `${m}-Day`}
+                        {earned ? `★ ${m}-Day Earned` : `${m}-Day Goal`}
                       </Text>
                     </View>
                   );
@@ -437,52 +465,85 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
             </View>
 
             {/* Subscriptions */}
-            <Text style={styles.sectionTitle}>Your Subscriptions</Text>
+            <View style={[styles.rowBetween, { marginTop: 6, marginBottom: 10 }]}>
+              <Text style={styles.sectionTitle}>Active Subscriptions</Text>
+              <TouchableOpacity onPress={() => setTab('CATALOGUE')}>
+                <Text style={styles.linkText}>+ Add New</Text>
+              </TouchableOpacity>
+            </View>
+
             {subscriptions.length === 0 ? (
-              <View style={styles.card}>
-                <Text style={styles.muted}>No active subscriptions yet.</Text>
+              <View style={[styles.card, SHADOW, { alignItems: 'center', paddingVertical: 24 }]}>
+                <Ionicons name="basket-outline" size={36} color={COLORS.textMuted} />
+                <Text style={[styles.cardTitle, { marginTop: 8 }]}>No Active Subscriptions</Text>
+                <Text style={[styles.muted, { marginBottom: 14 }]}>
+                  Start a daily milk plan in 30 seconds
+                </Text>
                 <TouchableOpacity style={styles.primaryBtn} onPress={() => setTab('CATALOGUE')}>
-                  <Text style={styles.primaryBtnText}>Browse Milk & Dairy</Text>
+                  <Text style={styles.primaryBtnText}>Browse Catalogue</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               subscriptions.map((sub) => (
-                <View key={sub.id} style={styles.card}>
+                <View key={sub.id} style={[styles.card, SHADOW]}>
                   <View style={styles.rowBetween}>
-                    <View>
-                      <Text style={styles.cardTitle}>
-                        {sub.product.name} ({sub.product.unit})
-                      </Text>
-                      <Text style={styles.muted}>
-                        {sub.frequency} • Qty: {sub.quantity} • {formatRupees(sub.product.pricePaise * sub.quantity)}/delivery
-                      </Text>
-                      {sub.pausedFrom && sub.pausedTo && (
-                        <Text style={styles.badgeAmber}>
-                          Paused: {sub.pausedFrom} to {sub.pausedTo}
+                    <View style={[styles.row, { gap: 12, flex: 1 }]}>
+                      <View style={styles.prodIconBox}>
+                        <Ionicons
+                          name={getCategoryIcon(sub.product.category)}
+                          size={22}
+                          color={COLORS.primary}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.cardTitle}>
+                          {sub.product.name} • {sub.product.unit}
                         </Text>
-                      )}
+                        <Text style={styles.muted}>
+                          {sub.frequency} • {formatRupees(sub.product.pricePaise * sub.quantity)}/day
+                        </Text>
+                        {sub.pausedFrom && sub.pausedTo && (
+                          <Text style={styles.pausedTag}>
+                            Paused {sub.pausedFrom} → {sub.pausedTo}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+
+                    {/* Quantity Stepper */}
+                    <View style={styles.stepper}>
+                      <TouchableOpacity
+                        style={styles.stepBtn}
+                        onPress={() => handleChangeQty(sub, -1)}
+                      >
+                        <Ionicons name="remove" size={16} color={COLORS.primary} />
+                      </TouchableOpacity>
+                      <Text style={styles.stepVal}>{sub.quantity}</Text>
+                      <TouchableOpacity
+                        style={styles.stepBtn}
+                        onPress={() => handleChangeQty(sub, 1)}
+                      >
+                        <Ionicons name="add" size={16} color={COLORS.primary} />
+                      </TouchableOpacity>
                     </View>
                   </View>
 
-                  <View style={[styles.row, { marginTop: 12, gap: 8 }]}>
-                    <TouchableOpacity style={styles.smallBtn} onPress={() => handleChangeQty(sub, -1)}>
-                      <Text style={styles.smallBtnText}>- Qty</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.smallBtn} onPress={() => handleChangeQty(sub, 1)}>
-                      <Text style={styles.smallBtnText}>+ Qty</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.outlineBtn} onPress={() => handleSkipTomorrow(sub.id)}>
+                  <View style={[styles.row, { marginTop: 14, gap: 8 }]}>
+                    <TouchableOpacity
+                      style={[styles.outlineBtn, { flex: 1 }]}
+                      onPress={() => handleSkipTomorrow(sub.id)}
+                    >
                       <Text style={styles.outlineBtnText}>Skip Next</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={styles.outlineBtn}
+                      style={[styles.outlineBtn, { flex: 1 }]}
                       onPress={() => {
                         setPauseModalSub(sub);
                         setPauseFrom(istMeta.earliestEditableDate);
                         setPauseTo(istMeta.earliestEditableDate);
                       }}
                     >
-                      <Text style={styles.outlineBtnText}>Vacation</Text>
+                      <Text style={styles.outlineBtnText}>Vacation Pause</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -490,16 +551,15 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
             )}
 
             {/* Delivery Instructions */}
-            <Text style={styles.sectionTitle}>Delivery Instructions</Text>
-            <View style={styles.card}>
-              <View style={[styles.row, { flexWrap: 'wrap', gap: 8, marginBottom: 10 }]}>
+            <Text style={[styles.sectionTitle, { marginTop: 8, marginBottom: 10 }]}>
+              Delivery Instructions
+            </Text>
+            <View style={[styles.card, SHADOW]}>
+              <View style={[styles.row, { flexWrap: 'wrap', gap: 8, marginBottom: 12 }]}>
                 {INSTRUCTION_PRESETS.map((preset) => (
                   <TouchableOpacity
                     key={preset}
-                    style={[
-                      styles.chip,
-                      instructionsText === preset && styles.chipActive,
-                    ]}
+                    style={[styles.chip, instructionsText === preset && styles.chipActive]}
                     onPress={() => handleSaveInstructions(preset)}
                   >
                     <Text
@@ -518,6 +578,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
                 value={instructionsText}
                 onChangeText={setInstructionsText}
                 placeholder="Custom note for rider..."
+                placeholderTextColor="#94A3B8"
               />
               <TouchableOpacity
                 style={styles.outlineBtn}
@@ -527,28 +588,41 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
               </TouchableOpacity>
             </View>
 
-            {/* Support / Complaint */}
-            <TouchableOpacity style={styles.supportBtn} onPress={() => setComplaintModal(true)}>
-              <Text style={styles.supportBtnText}>Report Spoilt / Missed Delivery</Text>
+            <TouchableOpacity
+              style={[styles.card, styles.rowBetween, { borderColor: '#FECACA' }]}
+              onPress={() => setComplaintModal(true)}
+            >
+              <View style={[styles.row, { gap: 10 }]}>
+                <Ionicons name="chatbubble-ellipses-outline" size={20} color={COLORS.danger} />
+                <Text style={{ color: COLORS.danger, fontWeight: '700', fontSize: 14 }}>
+                  Report Spoilt, Leaked, or Missed Delivery
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.danger} />
             </TouchableOpacity>
           </View>
         )}
 
         {tab === 'CATALOGUE' && (
           <View>
-            <Text style={styles.sectionTitle}>Fresh Dairy Catalogue</Text>
+            <Text style={[styles.sectionTitle, { marginBottom: 10 }]}>Fresh Dairy Catalogue</Text>
             {products.map((p) => (
-              <View key={p.id} style={styles.card}>
-                <View style={styles.rowBetween}>
+              <View key={p.id} style={[styles.card, SHADOW]}>
+                <View style={[styles.row, { gap: 12 }]}>
+                  <View style={styles.prodIconBox}>
+                    <Ionicons name={getCategoryIcon(p.category)} size={24} color={COLORS.primary} />
+                  </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.cardTitle}>{p.name}</Text>
-                    <Text style={styles.muted}>
-                      {p.unit} • {formatRupees(p.pricePaise)}
-                    </Text>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.cardTitle}>{p.name}</Text>
+                      <Text style={styles.priceTag}>{formatRupees(p.pricePaise)}</Text>
+                    </View>
+                    <Text style={styles.muted}>{p.unit}</Text>
                     {p.description ? <Text style={styles.desc}>{p.description}</Text> : null}
                   </View>
                 </View>
-                <View style={[styles.row, { marginTop: 10, gap: 10 }]}>
+
+                <View style={[styles.row, { marginTop: 12, gap: 10 }]}>
                   <TouchableOpacity
                     style={[styles.primaryBtn, { flex: 1 }]}
                     onPress={() => {
@@ -563,7 +637,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
                     style={[styles.outlineBtn, { flex: 1 }]}
                     onPress={() => handleOneTimeAddon(p)}
                   >
-                    <Text style={styles.outlineBtnText}>+1 Add-on</Text>
+                    <Text style={styles.outlineBtnText}>+1 Tomorrow</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -573,46 +647,93 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
 
         {tab === 'CALENDAR' && (
           <View>
-            <Text style={styles.sectionTitle}>Delivery Calendar (IST)</Text>
-            <View style={styles.card}>
-              {calendarDays.map((day) => {
-                const color =
-                  day.status === 'DELIVERED'
-                    ? '#16A34A'
-                    : day.status === 'SKIPPED' || day.status === 'PAUSED'
-                    ? '#D97706'
-                    : day.status === 'NOT_DELIVERED'
-                    ? '#DC2626'
-                    : day.status === 'SCHEDULED'
-                    ? '#2563EB'
-                    : '#94A3B8';
-                return (
-                  <View key={day.date} style={styles.calRow}>
-                    <Text style={styles.calDate}>{day.date}</Text>
-                    <View style={[styles.statusPill, { backgroundColor: color + '20' }]}>
-                      <Text style={[styles.statusPillText, { color }]}>{day.status}</Text>
-                    </View>
-                  </View>
-                );
-              })}
+            <Text style={[styles.sectionTitle, { marginBottom: 10 }]}>Delivery Calendar (IST)</Text>
+            <View style={[styles.card, SHADOW]}>
+              <View style={styles.calGrid}>
+                {calendarDays.map((day) => {
+                  const bg =
+                    day.status === 'DELIVERED'
+                      ? '#DCFCE7'
+                      : day.status === 'SKIPPED' || day.status === 'PAUSED'
+                      ? '#FEF3C7'
+                      : day.status === 'NOT_DELIVERED'
+                      ? '#FEE2E2'
+                      : day.status === 'SCHEDULED'
+                      ? '#E0F2FE'
+                      : '#F1F5F9';
+                  const fg =
+                    day.status === 'DELIVERED'
+                      ? '#166534'
+                      : day.status === 'SKIPPED' || day.status === 'PAUSED'
+                      ? '#92400E'
+                      : day.status === 'NOT_DELIVERED'
+                      ? '#991B1B'
+                      : day.status === 'SCHEDULED'
+                      ? '#075985'
+                      : '#64748B';
+                  const dayNum = day.date.slice(-2);
+                  const isToday = day.date === istMeta.todayIST;
+                  return (
+                    <TouchableOpacity
+                      key={day.date}
+                      style={[
+                        styles.calCell,
+                        { backgroundColor: bg },
+                        isToday && { borderWidth: 2, borderColor: COLORS.primary },
+                      ]}
+                      onPress={() => setSelectedCalDay(day)}
+                    >
+                      <Text style={[styles.calDayNum, { color: fg }]}>{dayNum}</Text>
+                      <Text style={[styles.calMini, { color: fg }]} numberOfLines={1}>
+                        {day.status === 'DELIVERED'
+                          ? '✓'
+                          : day.status === 'NOT_DELIVERED'
+                          ? '✕'
+                          : day.status === 'SKIPPED'
+                          ? 'SKIP'
+                          : day.status === 'SCHEDULED'
+                          ? 'NEXT'
+                          : '—'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {selectedCalDay && (
+                <View style={styles.calDetailBox}>
+                  <Text style={styles.cardTitle}>{selectedCalDay.date}</Text>
+                  <Text style={styles.muted}>
+                    Status: {selectedCalDay.status}
+                    {selectedCalDay.reason ? ` (${selectedCalDay.reason})` : ''}
+                    {selectedCalDay.totalPaise
+                      ? ` • ${formatRupees(selectedCalDay.totalPaise)}`
+                      : ''}
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
         )}
 
         {tab === 'WALLET' && wallet && (
           <View>
-            <View style={styles.walletHero}>
-              <Text style={styles.walletLabel}>Prepaid Wallet Balance</Text>
+            <View style={[styles.walletHero, SHADOW]}>
+              <Text style={styles.walletLabel}>PREPAID WALLET BALANCE</Text>
               <Text style={styles.walletAmount}>{formatRupees(wallet.balancePaise)}</Text>
               {wallet.daysCovered !== null && (
-                <Text style={styles.walletSub}>Covers ~{wallet.daysCovered} days of deliveries</Text>
+                <Text style={styles.walletSub}>
+                  Covers ~{wallet.daysCovered} days of scheduled deliveries
+                </Text>
               )}
             </View>
 
-            {/* Offers */}
             {wallet.activeOffers.length > 0 && (
               <View style={styles.offerBox}>
-                <Text style={styles.offerTitle}>Active Offers</Text>
+                <View style={[styles.row, { gap: 6, marginBottom: 4 }]}>
+                  <Ionicons name="pricetag" size={15} color="#065F46" />
+                  <Text style={styles.offerTitle}>Available Offers</Text>
+                </View>
                 {wallet.activeOffers.map((o) => (
                   <Text key={o.id} style={styles.offerLine}>
                     • {o.title}: {o.description}
@@ -621,17 +742,13 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
               </View>
             )}
 
-            {/* Recharge */}
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Recharge via Razorpay Test Mode</Text>
-              <View style={[styles.row, { gap: 8, marginVertical: 10 }]}>
+            <View style={[styles.card, SHADOW]}>
+              <Text style={styles.cardTitle}>Add Money via Razorpay</Text>
+              <View style={[styles.row, { gap: 8, marginVertical: 12 }]}>
                 {['500', '1000', '2000'].map((amt) => (
                   <TouchableOpacity
                     key={amt}
-                    style={[
-                      styles.chip,
-                      rechargeAmountRupees === amt && styles.chipActive,
-                    ]}
+                    style={[styles.chip, rechargeAmountRupees === amt && styles.chipActive]}
                     onPress={() => setRechargeAmountRupees(amt)}
                   >
                     <Text
@@ -660,16 +777,32 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
                 {busy ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Text style={styles.primaryBtnText}>Pay ₹{rechargeAmountRupees} (UPI / Card)</Text>
+                  <Text style={styles.primaryBtnText}>
+                    Proceed to Pay ₹{rechargeAmountRupees}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>
 
-            {/* Ledger */}
-            <Text style={styles.sectionTitle}>Wallet Statement</Text>
-            <View style={styles.card}>
+            <Text style={[styles.sectionTitle, { marginBottom: 10 }]}>Wallet Statement</Text>
+            <View style={[styles.card, SHADOW]}>
               {wallet.transactions.map((t) => (
                 <View key={t.id} style={styles.txnRow}>
+                  <View
+                    style={[
+                      styles.txnIcon,
+                      {
+                        backgroundColor:
+                          t.direction === 'IN' ? COLORS.primaryLight : COLORS.dangerLight,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={t.direction === 'IN' ? 'arrow-down' : 'arrow-up'}
+                      size={14}
+                      color={t.direction === 'IN' ? COLORS.primary : COLORS.danger}
+                    />
+                  </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.txnDesc}>{t.description}</Text>
                     <Text style={styles.txnType}>{t.type}</Text>
@@ -677,7 +810,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
                   <Text
                     style={[
                       styles.txnAmt,
-                      { color: t.direction === 'IN' ? '#16A34A' : '#DC2626' },
+                      { color: t.direction === 'IN' ? COLORS.primaryMid : COLORS.danger },
                     ]}
                   >
                     {t.direction === 'IN' ? '+' : '-'}
@@ -690,32 +823,57 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
         )}
       </ScrollView>
 
-      {/* Bottom Tabs */}
+      {/* Bottom Tab Bar */}
       <View style={styles.tabBar}>
-        {(['HOME', 'CATALOGUE', 'CALENDAR', 'WALLET'] as const).map((t) => (
-          <TouchableOpacity key={t} style={styles.tabItem} onPress={() => setTab(t)}>
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>{t}</Text>
-          </TouchableOpacity>
-        ))}
+        {(
+          [
+            { key: 'HOME', label: 'Home', icon: 'home' },
+            { key: 'CATALOGUE', label: 'Shop', icon: 'storefront' },
+            { key: 'CALENDAR', label: 'Calendar', icon: 'calendar' },
+            { key: 'WALLET', label: 'Wallet', icon: 'wallet' },
+          ] as const
+        ).map((item) => {
+          const active = tab === item.key;
+          return (
+            <TouchableOpacity
+              key={item.key}
+              style={styles.tabItem}
+              onPress={() => setTab(item.key)}
+            >
+              <Ionicons
+                name={item.icon}
+                size={20}
+                color={active ? COLORS.primary : COLORS.textMuted}
+              />
+              <Text style={[styles.tabText, active && styles.tabTextActive]}>{item.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* Subscribe Modal */}
       <Modal visible={!!subModalProduct} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>Subscribe: {subModalProduct?.name}</Text>
-            <Text style={styles.muted}>Quantity per delivery: {subQty}</Text>
-            <View style={[styles.row, { gap: 10, marginVertical: 10 }]}>
-              <TouchableOpacity style={styles.smallBtn} onPress={() => setSubQty(Math.max(1, subQty - 1))}>
-                <Text style={styles.smallBtnText}>-</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.smallBtn} onPress={() => setSubQty(subQty + 1)}>
-                <Text style={styles.smallBtnText}>+</Text>
-              </TouchableOpacity>
+            <View style={[styles.rowBetween, { marginBottom: 14 }]}>
+              <Text style={styles.label}>Quantity per delivery</Text>
+              <View style={styles.stepper}>
+                <TouchableOpacity
+                  style={styles.stepBtn}
+                  onPress={() => setSubQty(Math.max(1, subQty - 1))}
+                >
+                  <Ionicons name="remove" size={16} color={COLORS.primary} />
+                </TouchableOpacity>
+                <Text style={styles.stepVal}>{subQty}</Text>
+                <TouchableOpacity style={styles.stepBtn} onPress={() => setSubQty(subQty + 1)}>
+                  <Ionicons name="add" size={16} color={COLORS.primary} />
+                </TouchableOpacity>
+              </View>
             </View>
 
             <Text style={styles.label}>Frequency</Text>
-            <View style={[styles.row, { gap: 8, marginBottom: 12 }]}>
+            <View style={[styles.row, { gap: 8, marginBottom: 12, flexWrap: 'wrap' }]}>
               {(['DAILY', 'ALTERNATE_DAYS', 'WEEKDAYS'] as const).map((f) => (
                 <TouchableOpacity
                   key={f}
@@ -748,14 +906,16 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
               </View>
             )}
 
-            <Text style={styles.label}>Start Date (YYYY-MM-DD, earliest {istMeta.earliestEditableDate})</Text>
+            <Text style={styles.label}>
+              Start Date (YYYY-MM-DD, earliest {istMeta.earliestEditableDate})
+            </Text>
             <TextInput
               style={styles.input}
               value={subStartDate}
               onChangeText={setSubStartDate}
               placeholder={istMeta.earliestEditableDate}
             />
-            <View style={[styles.row, { gap: 10, marginTop: 16 }]}>
+            <View style={[styles.row, { gap: 10, marginTop: 8 }]}>
               <TouchableOpacity
                 style={[styles.outlineBtn, { flex: 1 }]}
                 onPress={() => setSubModalProduct(null)}
@@ -766,7 +926,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
                 style={[styles.primaryBtn, { flex: 1 }]}
                 onPress={handleCreateSubscription}
               >
-                <Text style={styles.primaryBtnText}>Confirm</Text>
+                <Text style={styles.primaryBtnText}>Confirm Plan</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -776,7 +936,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
       {/* Vacation Pause Modal */}
       <Modal visible={!!pauseModalSub} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>Vacation Pause</Text>
             <Text style={styles.label}>From (YYYY-MM-DD)</Text>
             <TextInput style={styles.input} value={pauseFrom} onChangeText={setPauseFrom} />
@@ -800,11 +960,11 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
       {/* Razorpay Test Mode Modal */}
       <Modal visible={!!rzpCheckout} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>Razorpay Test Checkout</Text>
             <Text style={styles.muted}>Order: {rzpCheckout?.razorpayOrderId}</Text>
-            <Text style={styles.cardTitle}>
-              Pay {rzpCheckout ? formatRupees(rzpCheckout.amountPaise) : ''}
+            <Text style={[styles.cardTitle, { fontSize: 22, marginVertical: 6 }]}>
+              {rzpCheckout ? formatRupees(rzpCheckout.amountPaise) : ''}
             </Text>
             {rzpCheckout?.appliedOffer && (
               <View style={styles.offerBox}>
@@ -812,7 +972,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
                   Offer Applied: {rzpCheckout.appliedOffer.title}
                 </Text>
                 <Text style={styles.offerLine}>
-                  You save / get bonus: {formatRupees(rzpCheckout.appliedOffer.bonusPaise)}
+                  Bonus credit: {formatRupees(rzpCheckout.appliedOffer.bonusPaise)}
                 </Text>
               </View>
             )}
@@ -903,9 +1063,9 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
       {/* Complaint Modal */}
       <Modal visible={complaintModal} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>Raise a Complaint</Text>
-            <View style={[styles.row, { gap: 6, marginBottom: 12 }]}>
+            <View style={[styles.row, { gap: 6, marginBottom: 12, flexWrap: 'wrap' }]}>
               {(['SPOILT', 'LEAKED', 'MISSED_DELIVERY'] as const).map((c) => (
                 <TouchableOpacity
                   key={c}
@@ -919,7 +1079,7 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
               ))}
             </View>
             <TextInput
-              style={[styles.input, { height: 80 }]}
+              style={[styles.input, { height: 84, textAlignVertical: 'top' }]}
               multiline
               value={complaintDesc}
               onChangeText={setComplaintDesc}
@@ -952,130 +1112,203 @@ export function ConsumerApp({ user, istMeta, onLogout, onRefreshUser }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F4F7FB' },
+  container: { flex: 1, backgroundColor: COLORS.bg },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
-    backgroundColor: '#0F4C81',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: COLORS.primary,
+    gap: 10,
   },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: '#fff' },
-  headerSub: { fontSize: 12, color: '#BFDBFE', marginTop: 2 },
-  logoutBtn: { backgroundColor: '#1E3A8A', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  logoutText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  headerGreeting: { fontSize: 18, fontWeight: '800', color: '#fff' },
+  headerSub: { fontSize: 12, color: '#BBF7D0', marginTop: 2 },
+  walletPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#fff',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  walletPillText: { fontSize: 13, fontWeight: '800', color: COLORS.primary },
+  iconBtn: { padding: 6 },
   body: { flex: 1, padding: 16 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginTop: 12, marginBottom: 8 },
-  card: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 12, elevation: 1 },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
-  muted: { fontSize: 13, color: '#64748B', marginTop: 2 },
+  sectionTitle: { fontSize: 16, fontWeight: '800', color: COLORS.text },
+  linkText: { fontSize: 13, fontWeight: '700', color: COLORS.primary },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: COLORS.text },
+  muted: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
   desc: { fontSize: 12, color: '#475569', marginTop: 4 },
+  priceTag: { fontSize: 16, fontWeight: '800', color: COLORS.primary },
   row: { flexDirection: 'row', alignItems: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  warningBanner: {
-    backgroundColor: '#FEF3C7',
-    borderLeftWidth: 4,
-    borderLeftColor: '#D97706',
-    padding: 12,
+  prodIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.primaryLight,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primaryLight,
     borderRadius: 10,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+  },
+  stepBtn: { paddingHorizontal: 8, paddingVertical: 4 },
+  stepVal: { fontSize: 14, fontWeight: '800', color: COLORS.primary, minWidth: 20, textAlign: 'center' },
+  pausedTag: { fontSize: 11, fontWeight: '700', color: COLORS.accent, marginTop: 4 },
+  alertAmber: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.accentLight,
+    padding: 12,
+    borderRadius: 14,
     marginBottom: 12,
   },
-  warningTitle: { fontWeight: '700', color: '#92400E', fontSize: 13 },
-  warningText: { color: '#92400E', fontSize: 12, marginTop: 2 },
-  dangerBanner: {
-    backgroundColor: '#FEE2E2',
-    borderLeftWidth: 4,
-    borderLeftColor: '#DC2626',
+  alertAmberTitle: { fontWeight: '800', color: '#92400E', fontSize: 13 },
+  alertAmberText: { color: '#92400E', fontSize: 12, marginTop: 1 },
+  alertRed: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.dangerLight,
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 14,
     marginBottom: 12,
   },
-  dangerTitle: { fontWeight: '700', color: '#991B1B', fontSize: 13 },
-  dangerText: { color: '#991B1B', fontSize: 12, marginTop: 2 },
-  streakCard: { backgroundColor: '#0F4C81', borderRadius: 14, padding: 16, marginBottom: 12 },
-  streakCount: { fontSize: 20, fontWeight: '800', color: '#fff' },
-  streakSub: { fontSize: 12, color: '#DBEAFE', marginTop: 4 },
-  progressTrack: { height: 8, backgroundColor: '#1E3A8A', borderRadius: 4, marginTop: 10 },
+  alertRedTitle: { fontWeight: '800', color: '#991B1B', fontSize: 13 },
+  alertRedText: { color: '#991B1B', fontSize: 12, marginTop: 1 },
+  streakCard: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: 16,
+  },
+  flameCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  streakCount: { fontSize: 18, fontWeight: '800', color: '#fff' },
+  streakSub: { fontSize: 12, color: '#BBF7D0', marginTop: 2 },
+  progressTrack: { height: 8, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 4, marginTop: 14 },
   progressFill: { height: 8, backgroundColor: '#34D399', borderRadius: 4 },
-  primaryBtn: { backgroundColor: '#0F4C81', padding: 12, borderRadius: 10, alignItems: 'center' },
+  badgePill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  primaryBtn: {
+    backgroundColor: COLORS.primary,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
   primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   outlineBtn: {
     borderWidth: 1,
-    borderColor: '#0F4C81',
+    borderColor: COLORS.primary,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 10,
+    paddingVertical: 10,
+    borderRadius: 12,
     alignItems: 'center',
   },
-  outlineBtnText: { color: '#0F4C81', fontWeight: '600', fontSize: 13 },
-  smallBtn: { backgroundColor: '#E2E8F0', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
-  smallBtnText: { fontWeight: '700', color: '#0F172A' },
-  badgeAmber: { color: '#B45309', fontSize: 12, fontWeight: '600', marginTop: 4 },
+  outlineBtnText: { color: COLORS.primary, fontWeight: '700', fontSize: 13 },
   chip: {
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: COLORS.border,
     borderRadius: 20,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     backgroundColor: '#fff',
   },
-  chipActive: { backgroundColor: '#0F4C81', borderColor: '#0F4C81' },
-  chipText: { fontSize: 12, color: '#334155', fontWeight: '600' },
+  chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  chipText: { fontSize: 12, color: COLORS.text, fontWeight: '600' },
   chipTextActive: { color: '#fff' },
   input: {
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    padding: 10,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 12,
     backgroundColor: '#F8FAFC',
     marginBottom: 10,
+    color: COLORS.text,
   },
-  supportBtn: { padding: 14, alignItems: 'center', marginBottom: 30 },
-  supportBtnText: { color: '#DC2626', fontWeight: '600', fontSize: 13 },
-  calRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+  calGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  calCell: {
+    width: '12.5%',
+    minWidth: 40,
+    aspectRatio: 1,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 2,
   },
-  calDate: { fontSize: 14, fontWeight: '600', color: '#1E293B' },
-  statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  statusPillText: { fontSize: 12, fontWeight: '700' },
-  walletHero: { backgroundColor: '#0F4C81', borderRadius: 14, padding: 18, marginBottom: 12 },
-  walletLabel: { color: '#BFDBFE', fontSize: 12 },
-  walletAmount: { color: '#fff', fontSize: 30, fontWeight: '800', marginTop: 4 },
-  walletSub: { color: '#DBEAFE', fontSize: 12, marginTop: 4 },
-  offerBox: { backgroundColor: '#ECFDF5', padding: 12, borderRadius: 10, marginBottom: 12 },
-  offerTitle: { color: '#065F46', fontWeight: '700', fontSize: 13 },
+  calDayNum: { fontSize: 13, fontWeight: '800' },
+  calMini: { fontSize: 9, fontWeight: '800', marginTop: 1 },
+  calDetailBox: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  walletHero: { backgroundColor: COLORS.primary, borderRadius: 20, padding: 20, marginBottom: 14 },
+  walletLabel: { color: '#BBF7D0', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
+  walletAmount: { color: '#fff', fontSize: 34, fontWeight: '800', marginTop: 4 },
+  walletSub: { color: '#DCFCE7', fontSize: 12, marginTop: 4 },
+  offerBox: { backgroundColor: '#ECFDF5', padding: 14, borderRadius: 14, marginBottom: 14 },
+  offerTitle: { color: '#065F46', fontWeight: '800', fontSize: 13 },
   offerLine: { color: '#047857', fontSize: 12, marginTop: 3 },
   txnRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
-  txnDesc: { fontSize: 13, fontWeight: '600', color: '#0F172A' },
-  txnType: { fontSize: 11, color: '#64748B', marginTop: 2 },
-  txnAmt: { fontSize: 14, fontWeight: '700' },
+  txnIcon: { width: 30, height: 30, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
+  txnDesc: { fontSize: 13, fontWeight: '600', color: COLORS.text },
+  txnType: { fontSize: 11, color: COLORS.textMuted, marginTop: 1 },
+  txnAmt: { fontSize: 14, fontWeight: '800' },
   tabBar: {
     flexDirection: 'row',
     backgroundColor: '#fff',
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: COLORS.border,
     paddingVertical: 10,
   },
-  tabItem: { flex: 1, alignItems: 'center' },
-  tabText: { fontSize: 11, fontWeight: '700', color: '#64748B' },
-  tabTextActive: { color: '#0F4C81' },
+  tabItem: { flex: 1, alignItems: 'center', gap: 3 },
+  tabText: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted },
+  tabTextActive: { color: COLORS.primary },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    padding: 20,
+    backgroundColor: 'rgba(15,23,42,0.55)',
+    justifyContent: 'flex-end',
   },
-  modalCard: { backgroundColor: '#fff', borderRadius: 16, padding: 18 },
-  modalTitle: { fontSize: 17, fontWeight: '700', marginBottom: 10, color: '#0F172A' },
-  label: { fontSize: 13, fontWeight: '600', color: '#334155', marginBottom: 6 },
+  modalSheet: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: 28,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 12, color: COLORS.text },
+  label: { fontSize: 12, fontWeight: '700', color: COLORS.textMuted, marginBottom: 6 },
 });
