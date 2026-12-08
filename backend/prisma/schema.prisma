@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String                @id @default(cuid())
+  role                 String                @default("CONSUMER") // CONSUMER | RIDER | ADMIN
+  phone                String                @unique
+  name                 String
+  email                String?
+  address              String                @default("")
+  lat                  Float?
+  lng                  Float?
+  deliveryInstructions String                @default("Leave at door")
+  walletBalancePaise   Int                   @default(0)
+  assignedRiderId      String?
+  assignedRider        User?                 @relation("RiderCustomers", fields: [assignedRiderId], references: [id])
+  customers            User[]                @relation("RiderCustomers")
+  routeOrder           Int                   @default(0)
+  isActive             Boolean               @default(true)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  subscriptions        Subscription[]
+  addonOrders          AddonOrder[]
+  customerStops        DeliveryStop[]        @relation("CustomerStops")
+  riderStops           DeliveryStop[]        @relation("RiderStops")
+  walletTransactions   WalletTransaction[]
+  offerUsages          OfferUsage[]
+  streak               Streak?
+  complaints           Complaint[]
+}
+
+model Product {
+  id            String         @id @default(cuid())
+  name          String
+  unit          String
+  pricePaise    Int
+  category      String         @default("DAIRY")
+  description   String         @default("")
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  subscriptions Subscription[]
+  addonOrders   AddonOrder[]
+}
+
+model Subscription {
+  id          String                 @id @default(cuid())
+  userId      String
+  user        User                   @relation(fields: [userId], references: [id])
+  productId   String
+  product     Product                @relation(fields: [productId], references: [id])
+  quantity    Int                    @default(1)
+  frequency   String                 @default("DAILY") // DAILY | ALTERNATE_DAYS | WEEKDAYS
+  weekdays    String                 @default("[]") // JSON array of 0-6 (Sun-Sat)
+  startDate   String                 // YYYY-MM-DD in IST
+  pausedFrom  String?                // YYYY-MM-DD in IST
+  pausedTo    String?                // YYYY-MM-DD in IST
+  status      String                 @default("ACTIVE") // ACTIVE | PAUSED | CANCELLED
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  overrides   SubscriptionOverride[]
+}
+
+model SubscriptionOverride {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  date           String       // YYYY-MM-DD in IST
+  type           String       // SKIP | QTY_CHANGE
+  quantity       Int?
+  createdAt      DateTime     @default(now())
+
+  @@unique([subscriptionId, date])
+}
+
+model AddonOrder {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id])
+  deliveryDate String   // YYYY-MM-DD in IST
+  quantity     Int      @default(1)
+  pricePaise   Int
+  status       String   @default("SCHEDULED") // SCHEDULED | CANCELLED | DELIVERED | NOT_DELIVERED
+  createdAt    DateTime @default(now())
+}
+
+model DeliveryStop {
+  id              String   @id @default(cuid())
+  deliveryDate    String   // YYYY-MM-DD in IST
+  customerId      String
+  customer        User     @relation("CustomerStops", fields: [customerId], references: [id])
+  riderId         String
+  rider           User     @relation("RiderStops", fields: [riderId], references: [id])
+  routeOrder      Int      @default(0)
+  itemsJson       String   // JSON array of { productId, name, unit, quantity, pricePaise, source: 'SUBSCRIPTION' | 'ADDON' }
+  totalPaise      Int
+  instructions    String   @default("")
+  status          String   @default("PENDING") // PENDING | DELIVERED | NOT_DELIVERED
+  reason          String?
+  proofLat        Float?
+  proofLng        Float?
+  proofPhotoUrl   String?
+  clientActionAt  DateTime?
+  deliveredAt     DateTime?
+  idempotencyKey  String?  @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([deliveryDate, customerId])
+}
+
+model WalletTransaction {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id])
+  type              String   // CREDIT | DEBIT | OFFER_BONUS | REFUND | MANUAL_CREDIT | MANUAL_DEBIT | MILESTONE_REWARD
+  amountPaise       Int      // always positive; sign implied by type
+  direction         String   // IN | OUT
+  description       String
+  reason            String?
+  idempotencyKey    String   @unique
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  createdAt         DateTime @default(now())
+}
+
+model RazorpayOrder {
+  id              String   @id @default(cuid())
+  userId          String
+  razorpayOrderId String   @unique
+  amountPaise     Int
+  offerId         String?
+  bonusPaise      Int      @default(0)
+  status          String   @default("CREATED") // CREATED | PAID | FAILED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Offer {
+  id                String       @id @default(cuid())
+  title             String
+  description       String
+  type              String       // RECHARGE_BONUS | NEW_SUBSCRIBER_FLAT_PRICE | PERCENT_DISCOUNT
+  valuePaise        Int          // bonus paise, flat price paise, or percent (0-100)
+  minRechargePaise  Int          @default(0)
+  eligibility       String       @default("ALL") // ALL | NEW_SUBSCRIBER
+  startDate         String       // YYYY-MM-DD in IST
+  endDate           String       // YYYY-MM-DD in IST
+  maxUsesPerUser    Int          @default(1)
+  isActive          Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  usages            OfferUsage[]
+}
+
+model OfferUsage {
+  id            String   @id @default(cuid())
+  offerId       String
+  offer         Offer    @relation(fields: [offerId], references: [id])
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  discountPaise Int
+  referenceId   String?
+  createdAt     DateTime @default(now())
+}
+
+model Streak {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id])
+  currentStreak     Int      @default(0)
+  longestStreak     Int      @default(0)
+  lastDeliveredDate String?
+  claimedMilestones String   @default("[]") // JSON array of numbers e.g. [7, 30]
+  updatedAt         DateTime @updatedAt
+}
+
+model Complaint {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  deliveryDate    String
+  category        String   // SPOILT | LEAKED | MISSED_DELIVERY | OTHER
+  description     String
+  photoUrl        String?
+  status          String   @default("OPEN") // OPEN | RESOLVED
+  refundPaise     Int      @default(0)
+  adminNote       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model AppSettings {
+  id                String   @id @default("singleton")
+  orderCutoffTime   String   @default("20:00") // HH:MM in IST
+  riderLockoutTime  String   @default("07:00") // HH:MM in IST
+  updatedAt         DateTime @updatedAt
+}
