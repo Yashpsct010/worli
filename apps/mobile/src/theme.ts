@@ -1,26 +1,27 @@
 import { Platform } from 'react-native';
 
+// Synced with StitchMCP Design System: "Worli Dairy D2C System" (assets/8879189189744516448)
 export const COLORS = {
-  bg: '#F8F7F4', // Warm milk-cream canvas
-  surface: '#FFFFFF',
-  surfaceMuted: '#F1F5F9',
-  primary: '#14532D', // Deep pasture forest green
-  primaryLight: '#DCFCE7',
-  primaryMid: '#16A34A',
-  accent: '#D97706', // Pure ghee gold
-  accentLight: '#FEF3C7',
-  danger: '#DC2626',
-  dangerLight: '#FEE2E2',
+  bg: '#faf9f6', // Stitch surface / background
+  surface: '#ffffff', // Stitch surface_container_lowest
+  surfaceMuted: '#f4f4f0', // Stitch surface_container_low
+  primary: '#14532D', // Deep pasture green seed
+  primaryMid: '#2f6b42', // Stitch primary
+  primaryLight: '#b1f2be', // Stitch primary_container
+  accent: '#914d00', // Stitch secondary (warm ghee amber)
+  accentLight: '#ffdcc3', // Stitch secondary_container
+  danger: '#a83836', // Stitch error
+  dangerLight: '#fee2e2',
   info: '#0284C7',
   infoLight: '#E0F2FE',
-  text: '#0F172A',
-  textMuted: '#64748B',
-  border: '#E2E8F0',
+  text: '#303330', // Stitch on_surface
+  textMuted: '#5d605c', // Stitch on_surface_variant
+  border: '#e1e3de', // Stitch surface_variant
 };
 
 export const SHADOW = Platform.select({
   ios: {
-    shadowColor: '#0F172A',
+    shadowColor: '#0d0f0d',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
     shadowRadius: 12,
