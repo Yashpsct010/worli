@@ -5,7 +5,7 @@ import { syncStopsForDate } from '../src/services/routeService';
 
 const prisma = new PrismaClient();
 
-async function main() {
+export async function main() {
   console.log('Seeding Worli Dairy database...');
 
   // Clean existing data in dependency order
@@ -372,11 +372,13 @@ async function main() {
   console.log('Seed completed successfully!');
 }
 
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+if (require.main === module) {
+  main()
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}

@@ -29,6 +29,9 @@ describe('E2E Cross-Role Flow (Consumer + Rider + Admin)', () => {
           where: { subscriptionId: s.id, date: { gte: getISTDateString() } },
         });
       }
+      await prisma.offerUsage.deleteMany({
+        where: { userId: consumer.id, referenceId: { startsWith: 'order_test_' } },
+      });
     }
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await prisma.$disconnect();
